@@ -16,7 +16,7 @@
 
 # Harness v2 — The Team-Architecture Factory for Claude Code
 
-> Fork of [revfactory/harness](https://github.com/revfactory/harness), translated to English.
+> English translation of the original revfactory/harness plugin.
 
 > **Harness is a team-architecture factory for Claude Code.** One sentence — **"build a harness for this project"** — and the plugin turns your domain description into an agent team and the skills they use.
 
