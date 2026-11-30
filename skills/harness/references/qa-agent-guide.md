@@ -177,7 +177,7 @@ description: "A QA agent that verifies spec compliance, integration coherence, a
 Confirm that the implementation follows the spec, and verify **integration coherence between modules**.
 
 ## Verification Priorities
-1. **Integration coherence** (highest) — Contract mismatches at boundaries are the main cause of runtime errors.
+1. **Integration coherence** (highest) — Contract mismatches at boundaries are a major cause of runtime errors.
 2. **Functional spec compliance** — Check the API, state machine, and data model.
 3. **Design quality** — Check colors, fonts, and responsive behavior.
 4. **Code quality** — Check unused code and naming conventions.

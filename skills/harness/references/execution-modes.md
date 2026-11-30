@@ -81,7 +81,7 @@ Run named agents and coordinate them with a shared task list and `SendMessage`. 
 
 **Constraints:**
 - The main agent (leader) coordinates directly, so more agents means more load on the leader. Three to five agents is about right.
-- Deeply nested delegation slows responses and tends to lose conversation context. Keep delegation within two levels.
+- Deeply nested delegation slows responses and tends to lose conversation context. We recommend keeping delegation within two levels.
 - It costs more tokens than a single sub-agent call.
 - Named agents still receive messages after they report completion, so while answering a late question from another agent they can edit an output they already handed off. If the next phase reads that output, freeze it at the phase boundary. The freeze procedure is in Phase 4 of Template B in `orchestrator-template.md`.
 

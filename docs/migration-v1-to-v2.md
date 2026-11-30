@@ -33,7 +33,7 @@ If you run a v1 orchestrator as-is, it tries to call tools that do not exist and
    - Yes → switch to workflow mode (use the recipes in the harness skill's `references/workflow-recipes.md`)
    - No, iterative negotiation is necessary → rewrite with persistent mode syntax (`Agent(name:)` + SendMessage + Tasks)
    - No, only the result is necessary → simplify to a one-shot sub-agent call
-3. **Clean up the agent definitions**: replace the blanket `model: "opus"` with a tier chosen by task characteristics (fable/opus/sonnet), update the `## Team communication protocol` section to fit the mode (for workflow-only agents, replace it with a "Structured Output" section), add `## Re-invocation guidelines`
+3. **Clean up the agent definitions**: replace the blanket `model: "opus"` with a tier chosen by task characteristics (fable/opus/sonnet), update the `## Team communication protocol` section to fit the mode (for workflow-only agents, replace it with a "Structured Output" section), add a `## When Called Again` section
 4. **Clean up the documents**: remove the experimental flag instructions from README/CLAUDE.md
 5. **Verify**: structural verification + dry run against the harness skill's Phase 6 criteria. As a final check, confirm that a grep for v1 leftovers returns 0 hits
 6. **Record**: add a "v2 migration" row to the CLAUDE.md change history

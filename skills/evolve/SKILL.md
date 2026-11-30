@@ -59,7 +59,7 @@ Initial harness ──▶ Use in a real project ──▶ Current harness
 4. **Prevent regression:** If a fix goes in the direction that undoes an earlier fix in the change history, tell the user about the conflict and get confirmation (if you shortened something for "too long" in the past and now get "too short", the right answer is to find criteria that satisfy both)
 5. **Keep the language of the existing files** — Write the sentences that you apply to agents, skills, orchestrators, and `CLAUDE.md` in the language that the target file already uses. Do not mix English sentences into a harness in another language just because this skill document is in English
 
-### Phase 4: Update and Verify the Change History
+### Phase 4: Update the Change History and Verify
 
 1. Record it in the **Change history** table in CLAUDE.md:
 

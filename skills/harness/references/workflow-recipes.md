@@ -193,7 +193,7 @@ const r = await agent(
   `Verify the file _workspace/02_draft.md and return the findings`,
   { agentType: 'qa-inspector',      // .claude/agents/qa-inspector.md
     schema: FINDINGS,               // A custom type also returns only results that match the given schema
-    effort: 'high' })               // Raise the reasoning effort for verification stages
+    effort: 'high' })               // Higher reasoning effort is better for verification stages
 ```
 
 - If you omit `agentType`, the default workflow sub-agent is used.
