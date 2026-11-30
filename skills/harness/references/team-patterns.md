@@ -1,276 +1,276 @@
-# 팀 구성 패턴 — 기본 패턴 6종, 품질 검증, 에이전트 정의
+# Team Composition Patterns — Six Basic Patterns, Quality Verification, Agent Definitions
 
-이 문서는 `SKILL.md`의 2-2단계와 3단계를 보충한다. 각 패턴에서 v2가 권장하는 실행 모드를 설명한다. 자세한 내용은 `execution-modes.md`에 있다.
-
----
-
-## 목차
-
-1. [기본 패턴 6종](#1-기본-패턴-6종)
-2. [품질 검증 패턴(v2에서 추가)](#2-품질-검증-패턴v2에서-추가)
-3. [복합 패턴](#3-복합-패턴)
-4. [에이전트 유형 선택](#4-에이전트-유형-선택)
-5. [에이전트 정의 구조](#5-에이전트-정의-구조)
-6. [에이전트 분리 기준](#6-에이전트-분리-기준)
-7. [에이전트 재사용 설계](#7-에이전트-재사용-설계)
-8. [스킬과 에이전트 구분](#8-스킬과-에이전트-구분)
+This document supplements Phase 2-2 and Phase 3 of `SKILL.md`. It describes the execution mode that v2 recommends for each pattern. See `execution-modes.md` for details.
 
 ---
 
-## 1. 기본 패턴 6종
+## Table of Contents
 
-### 1-1. 파이프라인(Pipeline)
+1. [Six Basic Patterns](#1-six-basic-patterns)
+2. [Quality Verification Patterns (Added in v2)](#2-quality-verification-patterns-added-in-v2)
+3. [Composite Patterns](#3-composite-patterns)
+4. [Agent Type Selection](#4-agent-type-selection)
+5. [Agent Definition Structure](#5-agent-definition-structure)
+6. [Agent Splitting Criteria](#6-agent-splitting-criteria)
+7. [Agent Reuse Design](#7-agent-reuse-design)
+8. [Distinguishing Skills and Agents](#8-distinguishing-skills-and-agents)
 
-작업을 정해진 순서대로 이어 간다. 이전 에이전트의 출력은 다음 에이전트의 입력이 된다.
+---
 
-```
-[분석] → [설계] → [구현] → [검증]
-```
+## 1. Six Basic Patterns
 
-**적합:** 각 단계가 이전 단계의 산출물에 크게 의존할 때
+### 1-1. Pipeline
 
-**예시:** 소설 집필 — 세계관 → 등장인물 → 줄거리 → 집필 → 편집
-
-**주의:** 한 단계가 늦어지면 전체 작업도 늦어진다. 각 단계는 가능한 한 독립적으로 설계한다.
-
-**v2에서 권장하는 실행 모드:** 단계와 항목을 미리 나열할 수 있으면 **워크플로 조율**을 권장하고 `pipeline()`을 사용한다. 각 항목은 앞 단계가 끝나는 대로 다음 단계로 넘어간다. 한 단계의 모든 항목이 끝나기를 기다릴 필요가 없어 전체 실행 시간도 짧아진다. 단계 사이마다 사람이 산출물을 검토해야 한다면 서브에이전트를 차례로 호출한다.
-
-### 1-2. 분산·통합(팬아웃/팬인)
-
-서로 독립적인 작업을 동시에 처리한 뒤 결과를 하나로 합친다.
+Work proceeds in a fixed order. The output of the previous agent becomes the input of the next agent.
 
 ```
-         ┌→ [전문가 A] ─┐
-[분배] → ├→ [전문가 B] ─┼→ [통합]
-         └→ [전문가 C] ─┘
+[Analyze] → [Design] → [Implement] → [Verify]
 ```
 
-**적합:** 같은 입력을 여러 관점이나 영역에서 각각 분석해야 할 때
+**Fits:** When each stage depends heavily on the output of the previous stage
 
-**예시:** 종합 조사 — 공식 자료·언론·커뮤니티·배경을 동시에 조사한 뒤 하나의 보고서로 정리
+**Example:** Novel writing — world → characters → plot → writing → editing
 
-**주의:** 결과를 합치는 방식이 전체 품질을 좌우한다.
+**Caution:** If one stage is late, the whole job is late. Design each stage to be as independent as possible.
 
-**v2에서 권장하는 실행 모드:** **워크플로 조율**을 먼저 고려한다. 관점 목록을 배열로 정의해 `pipeline()`으로 보내고, `schema`에 맞춰 결과를 받은 뒤 코드로 합친다. 모든 결과를 모은 뒤 중복을 제거해야 할 때만 `parallel()`을 사용한다. 이때는 모든 병렬 호출이 끝난 뒤 다음 단계로 넘어간다. 조사자가 찾은 내용을 실시간으로 공유해야 하는 2~4명 규모의 조사라면 지속형 에이전트 협업도 알맞다.
+**Execution mode recommended in v2:** If you can list the stages and items in advance, use **workflow orchestration** with `pipeline()`. Each item moves to the next stage as soon as it finishes the previous one. There is no need to wait for all items of a stage to finish, so the total run time is also shorter. If a person must review the outputs between stages, call sub-agents one after another.
 
-### 1-3. 전문가 풀(Expert Pool)
+### 1-2. Fan-out/Fan-in
 
-입력과 상황에 맞는 전문가만 골라 호출한다.
-
-```
-[분류 담당] → { 전문가A | 전문가B | 전문가C }
-```
-
-**적합:** 입력 유형마다 처리 방식이 달라야 할 때
-
-**예시:** 코드 검토 — 보안·성능·아키텍처 전문가 가운데 해당 영역의 전문가만 호출
-
-**주의:** 분류 담당 에이전트가 입력을 잘못 분류하면 알맞은 전문가를 선택할 수 없다.
-
-**v2에서 권장하는 실행 모드:** **서브에이전트 위임**으로 필요한 전문가만 한 번 호출한다. 같은 전문가와 후속 대화를 이어 가야 한다면 `name`을 붙여 지속형 에이전트 협업으로 전환한다.
-
-### 1-4. 생성·검증(Producer-Reviewer)
-
-생성 에이전트와 검증 에이전트가 한 조로 작업한다.
+Process independent tasks at the same time, then merge the results into one.
 
 ```
-[생성] → [검증] → (문제 발견 시) → [생성] 재실행
+          ┌→ [Expert A] ─┐
+[Split] → ├→ [Expert B] ─┼→ [Merge]
+          └→ [Expert C] ─┘
 ```
 
-**적합:** 산출물의 품질을 반드시 검증해야 하고, 객관적인 판정 기준을 정할 수 있을 때
+**Fits:** When the same input must be analyzed separately from several angles or domains
 
-**주의:** 검증과 수정을 끝없이 반복하지 않도록 최대 재시도 횟수를 2~3회로 정한다.
+**Example:** Comprehensive research — research official sources, press, community, and background at the same time, then compile one report
 
-**v2에서 권장하는 실행 모드:** 검증 기준을 코드로 나타낼 수 있으면 **워크플로 조율**을 사용한다. 아래의 적대적 검증 패턴으로 찾은 항목마다 병렬 검증을 수행한다. 주관적인 판단을 조율해야 한다면 생성자와 검증자를 **지속형 에이전트 한 쌍**으로 이름 붙여 실행하고, SendMessage로 피드백을 주고받는다. 생성자는 이전 대화 내용을 유지하므로 지적받은 부분을 정확히 고칠 수 있다.
+**Caution:** How you merge the results decides the overall quality.
 
-### 1-5. 감독자(Supervisor)
+**Execution mode recommended in v2:** Consider **workflow orchestration** first. Define the list of angles as an array, send it to `pipeline()`, receive the results against a `schema`, and merge them in code. Use `parallel()` only when you must collect all results before removing duplicates. In that case, the next step starts only after all parallel calls finish. For research with 2 to 4 researchers who must share findings in real time, persistent agent collaboration also fits.
 
-중앙 에이전트가 작업 상태를 관리하고 진행 상황에 맞춰 작업을 나눈다.
+### 1-3. Expert Pool
 
-```
-         ┌→ [작업자 A]
-[감독자] ─┼→ [작업자 B]    ← 진행 상황에 따라 분배
-         └→ [작업자 C]
-```
-
-**적합:** 작업량이 계속 달라지거나, 실행 중에 작업을 어떻게 나눌지 결정해야 할 때
-
-**분산 실행과의 차이:** 분산 실행은 작업을 시작하기 전에 배분 방식을 정한다. 감독자는 진행 상황을 보고 작업을 다시 배분한다.
-
-**주의:** 작업을 너무 잘게 나누면 감독자가 자주 다시 배분해야 하므로 병목이 된다.
-
-**v2에서 권장하는 실행 모드:** **지속형 에이전트 협업**을 사용한다. 리더인 메인 에이전트가 `TaskCreate`로 작업을 등록하고, 작업자의 완료 알림을 받은 뒤 `SendMessage`와 `TaskUpdate`로 작업을 다시 배분한다. 작업 목록을 미리 확정할 수 있고 배분 절차도 코드로 작성할 수 있다면 워크플로 조율로 전환한다. 이런 경우에는 감독자가 따로 판단할 일이 없기 때문이다.
-
-### 1-6. 계층형 위임(Hierarchical Delegation)
-
-위임받은 에이전트가 다시 하위 에이전트에게 일을 맡긴다. 복잡한 문제를 여러 단계로 나눌 때 쓰는 방식이다.
+Select and call only the experts that fit the input and situation.
 
 ```
-[총괄] → [팀장 A] → [실무자 A1, A2]
-       → [팀장 B] → [실무자 B1]
+[Classifier] → { Expert A | Expert B | Expert C }
 ```
 
-**적합:** 문제를 상위 작업과 하위 작업으로 자연스럽게 나눌 수 있을 때
+**Fits:** When each input type needs a different way of processing
 
-**주의:** 세 단계 이상 깊어지면 실행이 늦어지고 이전 작업 내용이 제대로 전달되지 않을 수 있다. **두 단계 이내를 권장한다.**
+**Example:** Code review — call only the expert for the relevant domain among security, performance, and architecture experts
 
-**v2에서 권장하는 실행 모드:** 워크플로를 중첩해 조율한다. 상위 워크플로가 `workflow(nameOrRef, args)`로 하위 워크플로를 호출한다. 중첩 호출은 한 단계만 지원하므로 계층이 지나치게 깊어지는 것을 막을 수 있다. 또는 계층을 없애고 단일 워크플로의 `phase()`로 다시 구성한다.
+**Caution:** If the classifier agent misclassifies the input, it cannot select the right expert.
 
-## 2. 품질 검증 패턴(v2에서 추가)
+**Execution mode recommended in v2:** Use **sub-agent delegation** to call only the needed experts, once. If you must continue a follow-up conversation with the same expert, give it a `name` and switch to persistent agent collaboration.
 
-산출물의 정확성이 중요한 하네스에 추가하는 워크플로 검증 패턴이다. 얼핏 맞아 보이지만 실제로는 틀린 결과를 걸러내는 데 목적이 있다.
+### 1-4. Producer-Reviewer
 
-| 패턴 | 구조 | 사용할 때 |
+A producer agent and a reviewer agent work as a pair.
+
+```
+[Produce] → [Review] → (if problems are found) → re-run [Produce]
+```
+
+**Fits:** When the quality of the output must be verified and you can set objective judgment criteria
+
+**Caution:** Set the maximum number of retries to 2 or 3 so that review and revision do not repeat forever.
+
+**Execution mode recommended in v2:** If you can express the review criteria in code, use **workflow orchestration**. Use the adversarial verification pattern below to verify each finding in parallel. If you must coordinate subjective judgments, run the producer and reviewer as a **named pair of persistent agents**, and exchange feedback with SendMessage. The producer keeps the earlier conversation, so it can fix exactly what was pointed out.
+
+### 1-5. Supervisor
+
+A central agent manages the task state and splits the work to match progress.
+
+```
+              ┌→ [Worker A]
+[Supervisor] ─┼→ [Worker B]    ← distributes by progress
+              └→ [Worker C]
+```
+
+**Fits:** When the workload keeps changing, or when you must decide during the run how to split the work
+
+**Difference from fan-out:** Fan-out sets the distribution before the work starts. A supervisor watches progress and redistributes the work.
+
+**Caution:** If you split the work too finely, the supervisor must redistribute often and becomes a bottleneck.
+
+**Execution mode recommended in v2:** Use **persistent agent collaboration**. The main agent, as leader, registers tasks with `TaskCreate`, receives completion notices from workers, and redistributes work with `SendMessage` and `TaskUpdate`. If you can settle the task list in advance and can also write the distribution procedure in code, switch to workflow orchestration. In that case the supervisor has nothing of its own to judge.
+
+### 1-6. Hierarchical Delegation
+
+An agent that receives a delegated task hands work down to its own sub-agents. Use this to split a complex problem into several levels.
+
+```
+[Lead] → [Team lead A] → [Workers A1, A2]
+       → [Team lead B] → [Worker B1]
+```
+
+**Fits:** When the problem splits naturally into higher-level and lower-level tasks
+
+**Caution:** At three or more levels, execution slows down and earlier work context may not pass down correctly. **Two levels or fewer is recommended.**
+
+**Execution mode recommended in v2:** Orchestrate with nested workflows. A parent workflow calls a child workflow with `workflow(nameOrRef, args)`. Nested calls support only one level, which prevents the hierarchy from getting too deep. Alternatively, remove the hierarchy and restructure it as `phase()` steps in a single workflow.
+
+## 2. Quality Verification Patterns (Added in v2)
+
+These are workflow verification patterns to add to a harness where output accuracy matters. Their purpose is to filter out results that look right at a glance but are actually wrong.
+
+| Pattern | Structure | When to use |
 |------|------|------|
-| **적대적 검증** | 찾은 항목 한 건마다 독립된 적대적 검증 에이전트 N명을 실행한다. N명 중 절반이 넘는 에이전트가 근거가 충분하다고 `confirmed`로 판정한 항목만 통과시킨다. | 찾은 내용이나 주장을 신뢰할 수 있어야 할 때(검토·감사·조사) |
-| **관점 분산 검증** | 적대적 검증 에이전트 N명에게 같은 프롬프트를 주지 않고 정확성·보안·재현성처럼 서로 다른 관점을 맡긴다. | 오류가 여러 유형으로 생길 수 있을 때. 검증 기준을 나누면 같은 검증을 되풀이할 때 놓치는 오류를 찾을 수 있다. |
-| **심사위원단** | 서로 다른 접근으로 만든 시안 N개를 병렬로 심사한다. 가장 높은 평가를 받은 시안을 바탕으로 다른 시안의 장점도 필요한 부분에 반영해 최종안을 작성한다. | 가능한 해법이 많은 설계나 기획. 한 시안을 거듭 고치는 것보다 여러 시안을 비교하는 편이 낫다. |
-| **새 항목이 없을 때까지 반복(Loop-until-dry)** | 새로 찾은 항목이 K회 연속 0건일 때까지 탐색을 반복한다. 기각된 항목도 `seen`에 기록해 같은 항목이 되풀이해서 제안되는 것을 막는다. | 얼마나 많은 문제가 있을지 알 수 없는 탐색(버그·이슈·경계 사례). 횟수를 미리 정하면 추가로 발견될 문제를 놓칠 수 있다. |
-| **여러 기준으로 탐색** | 컨테이너·내용·개체·시간처럼 서로 다른 기준으로 탐색하는 에이전트를 병렬로 실행한다. | 한 가지 탐색 기준만으로는 빠짐없이 찾을 수 없을 때 |
-| **누락 검토** | 마지막에 "어떤 탐색 기준을 쓰지 않았는가, 검증하지 않은 주장은 무엇인가, 읽지 않은 자료는 무엇인가?"만 확인하는 에이전트 한 명을 둔다. | 결과를 합치기 직전. 새로 찾은 누락 항목은 다음 탐색 작업에 넣는다. |
-| **제외한 항목 수 공개** | `top-N`이나 샘플링으로 확인 범위를 제한하면 제외한 항목 수를 반드시 `log()`로 기록한다. | 모든 분산 실행. 제외한 수를 밝히지 않으면 사용자는 전체를 확인한 것으로 잘못 이해한다. |
+| **Adversarial verification** | Run N independent adversarial verification agents for each finding. Pass only the findings that more than half of the N agents judge `confirmed`, with sufficient evidence. | When findings or claims must be trustworthy (review, audit, research) |
+| **Split-angle verification** | Do not give the N adversarial verification agents the same prompt. Assign each a different angle, such as correctness, security, or reproducibility. | When errors can occur in several types. Splitting the verification criteria catches errors that repeating the same verification would miss. |
+| **Judge panel** | Judge N drafts, made with different approaches, in parallel. Write the final version from the highest-rated draft, and bring in the strengths of the other drafts where needed. | Design or planning with many possible solutions. Comparing several drafts is better than revising one draft again and again. |
+| **Loop-until-dry** | Repeat the search until it finds 0 new items K times in a row. Record rejected items in `seen` too, so the same item is not proposed again and again. | Searches where you cannot know how many problems exist (bugs, issues, edge cases). A fixed number of rounds can miss problems that further rounds would find. |
+| **Multi-criteria search** | Run agents in parallel that search by different criteria, such as container, content, entity, or time. | When one search criterion alone cannot find everything |
+| **Gap review** | At the end, add one agent that checks only "Which search criteria were not used? Which claims were not verified? Which sources were not read?" | Just before merging the results. Feed newly found gaps into the next search task. |
+| **Disclose the excluded count** | If you limit the scope with `top-N` or sampling, always record the number of excluded items with `log()`. | Every fan-out. If you do not disclose the excluded count, the user wrongly assumes that everything was checked. |
 
-**규모 조정 원칙:** 사용자가 요청한 조사 범위에 맞춰 규모를 정한다. "버그가 있는지 봐줘"라면 소수의 탐색자와 적대적 검증 에이전트 한 명으로 구성한다. "철저히 감사해줘"라면 탐색자를 늘리고, 찾은 항목마다 적대적 검증 에이전트 3~5명에게 검증을 맡긴 뒤 종합 단계를 거친다. 요청 범위를 판단하기 어렵다면 조사·검토·감사는 꼼꼼하게 수행하고, 빠른 확인은 작은 규모로 진행한다.
+**Scaling principle:** Set the scale to match the research scope the user asked for. For "Check whether there are bugs," use a few searchers and one adversarial verification agent. For "Audit this thoroughly," add more searchers, have 3 to 5 adversarial verification agents verify each finding, and then run a synthesis step. If the requested scope is hard to judge, do research, review, and audit thoroughly, and do quick checks at a small scale.
 
-> 구현 예시는 `workflow-recipes.md`에 있다.
+> See `workflow-recipes.md` for implementation examples.
 
-## 3. 복합 패턴
+## 3. Composite Patterns
 
-실제 작업에서는 여러 패턴을 조합한다.
+Real work combines several patterns.
 
-| 복합 패턴 | 구성 | 예시 |
+| Composite pattern | Composition | Example |
 |----------|------|------|
-| **분산·통합 + 생성·검증** | 여러 시안을 동시에 만든 뒤 각각 검증 | 다국어 번역 — 네 가지 언어로 병렬 번역한 뒤 언어별 원어민 검토자가 검수 |
-| **파이프라인 + 분산·통합** | 순차 단계 가운데 일부를 병렬로 처리 | 분석(순차) → 구현(병렬) → 통합 테스트(순차) |
-| **감독자 + 전문가 풀** | 감독자가 상황에 맞는 전문가를 호출 | 고객 문의 처리 — 감독자가 문의를 분류한 뒤 알맞은 전문가에게 배정 |
-| **탐색 + 적대적 검증 + 종합** | 여러 기준으로 탐색 → 찾은 항목별 검증 → 누락 검토 → 보고서 작성 | 종합 코드 감사, 심층 조사 |
+| **Fan-out/fan-in + producer-reviewer** | Make several drafts at the same time, then verify each one | Multilingual translation — translate into four languages in parallel, then a native-speaker reviewer for each language checks it |
+| **Pipeline + fan-out/fan-in** | Run some of the sequential stages in parallel | Analysis (sequential) → implementation (parallel) → integration tests (sequential) |
+| **Supervisor + expert pool** | The supervisor calls the expert that fits the situation | Customer inquiry handling — the supervisor classifies the inquiry, then assigns it to the right expert |
+| **Search + adversarial verification + synthesis** | Search by several criteria → verify each finding → gap review → write the report | Comprehensive code audit, in-depth research |
 
-복합 패턴에서는 단계마다 알맞은 실행 모드를 고른다. 이런 구성을 혼합 모드라고 한다. 해당 단계의 제어 흐름을 미리 코드로 정할 수 있는지가 선택 기준이다.
+In a composite pattern, choose the right execution mode for each stage. This setup is called mixed mode. The selection criterion is whether you can set the control flow of that stage in code in advance.
 
-## 4. 에이전트 유형 선택
+## 4. Agent Type Selection
 
-에이전트를 호출할 때는 Agent 도구의 `subagent_type` 또는 Workflow의 `agentType` 매개변수로 유형을 지정한다.
+When you call an agent, specify its type with the `subagent_type` parameter of the Agent tool or the `agentType` parameter of Workflow.
 
-### 기본 제공 유형
+### Built-in types
 
-| 유형 | 사용할 수 있는 도구 | 알맞은 용도 |
+| Type | Available tools | Good for |
 |------|----------|-----------|
-| `general-purpose` | 전체(WebSearch, WebFetch 포함) | 웹 조사, 일반 작업, 파일 수정 |
-| `Explore` | 읽기 전용(Edit, Write 제외) | 코드베이스에서 코드 위치 찾기. 검토나 감사에는 사용하지 않는다. |
-| `Plan` | 읽기 전용(Edit, Write 제외) | 아키텍처 설계, 구현 계획 작성 |
+| `general-purpose` | All (including WebSearch, WebFetch) | Web research, general tasks, file edits |
+| `Explore` | Read-only (excludes Edit, Write) | Finding where code is in a codebase. Do not use it for review or audit. |
+| `Plan` | Read-only (excludes Edit, Write) | Architecture design, writing implementation plans |
 
-### 사용자 정의 유형
+### Custom types
 
-`.claude/agents/{name}.md`에 유형을 정의한다. 호출할 때는 `subagent_type: "{name}"` 또는 `agentType: "{name}"`을 지정한다. YAML 프론트매터(머리말)에서 사용할 도구와 모델을 정한다.
+Define a type in `.claude/agents/{name}.md`. When you call it, specify `subagent_type: "{name}"` or `agentType: "{name}"`. Set the tools and model in the YAML front matter.
 
-### 선택 기준
+### Selection criteria
 
-| 상황 | 권장 | 이유 |
+| Situation | Recommended | Reason |
 |------|------|------|
-| 역할이 복잡하고 여러 세션에서 반복 사용 | **사용자 정의 유형** | 전문가 역할과 작업 원칙을 파일에서 일관되게 관리한다. |
-| 간단한 일회성 조사·수집이며 자세한 프롬프트만으로 충분 | `general-purpose` + 자세한 프롬프트 | 별도 정의 파일 없이 기본 제공 유형을 직접 사용한다. |
-| 코드 위치만 탐색 | `Explore` | 파일 수정 도구가 없어 잘못 고칠 위험이 없다. |
-| 설계나 계획만 작성 | `Plan` | 코드 변경 없이 분석에만 집중한다. |
-| 간단한 일회성 파일 수정 | `general-purpose` + 자세한 프롬프트 | 기본 제공 유형으로 바로 처리한다. |
-| 반복 사용하거나 전문 규칙이 필요한 구현 | **사용자 정의 유형** | 필요한 도구를 모두 허용하고 전문 지침을 적용한다. |
-| 여러 파일을 병렬로 수정 | 사용자 정의 유형 + `isolation: 'worktree'` | 에이전트 간 파일 수정 충돌을 막는다. 작업 트리를 만드는 비용이 있으므로 병렬로 수정할 때만 사용한다. |
+| Complex role, reused across many sessions | **Custom type** | Keeps the expert role and work principles consistent in a file. |
+| Simple one-off research or collection where a detailed prompt is enough | `general-purpose` + detailed prompt | Uses a built-in type directly, with no separate definition file. |
+| Searching only for code locations | `Explore` | It has no file edit tools, so there is no risk of wrong edits. |
+| Writing only a design or plan | `Plan` | Focuses on analysis with no code changes. |
+| Simple one-off file edit | `general-purpose` + detailed prompt | Handles it right away with a built-in type. |
+| Implementation that is reused or needs expert rules | **Custom type** | Allows all needed tools and applies expert guidelines. |
+| Editing several files in parallel | Custom type + `isolation: 'worktree'` | Prevents file edit conflicts between agents. Creating a worktree has a cost, so use it only for parallel edits. |
 
-**원칙:** 여러 세션에서 재사용할 전문가 역할은 `.claude/agents/{name}.md`에 사용자 정의 유형으로 만든다. 기본 제공 유형을 그대로 쓰는 단발 작업에는 별도 정의 파일을 만들지 않는다.
+**Principle:** Make expert roles that you will reuse across sessions into custom types in `.claude/agents/{name}.md`. Do not make a separate definition file for a one-shot task that uses a built-in type as-is.
 
-**모델 정책:** 업무 복잡도, 예상 작업 기간, 스스로 판단해야 하는 범위, 필요한 응답 속도를 기준으로 모델 등급을 고른다. **fable**은 계획을 세워 장기간 자율적으로 실행해야 하는 최고 난도 작업과 에이전트 조율에 쓴다. **opus**는 설계·아키텍처, 코드 생성, 복잡한 분석, 교차 검증, 창작에 쓴다. **sonnet**은 로그 분석, 형식 변환, 정적 파일 검사, 배포 스크립트 실행, 단순 수집처럼 판단할 일이 적은 정형 작업에 쓴다. 판단하기 어렵다면 sonnet을 선택한다. 모든 에이전트에 같은 모델을 근거 없이 지정하지 말고, 선택 이유를 주석으로 남긴다. 자세한 기준은 `model-selection-guide.md`에 있다.
+**Model policy:** Choose the model tier by task complexity, expected task duration, the scope of independent judgment needed, and the response speed needed. Use **fable** for the hardest tasks that must plan and run autonomously over a long time, and for agent orchestration. Use **opus** for design and architecture, code generation, complex analysis, cross-verification, and creative work. Use **sonnet** for routine tasks that need little judgment, such as log analysis, format conversion, static file checks, running deploy scripts, and simple collection. If it is hard to decide, choose sonnet. Do not give every agent the same model without a reason; leave the reason for each choice in a comment. See `model-selection-guide.md` for the detailed criteria.
 
-## 5. 에이전트 정의 구조
+## 5. Agent Definition Structure
 
 ```markdown
 ---
 name: agent-name
-description: "역할을 한두 문장으로 설명하고 호출 조건이 되는 표현을 나열한다."
-# tools: Read, Grep, Glob, Bash        ← 선택: 사용할 도구를 제한할 때 지정(읽기 전용 검토자 등)
-#                                         산출물을 고치는 에이전트에는 Write와 함께 Edit도 넣는다
-# model: sonnet                         ← 작업 특성에 맞게 선택(model-selection-guide.md), 선택 이유를 주석으로 기록
+description: "Describe the role in one or two sentences and list the phrases that trigger a call."
+# tools: Read, Grep, Glob, Bash        ← Optional: set this to restrict the tools (read-only reviewers, etc.)
+#                                         For agents that edit outputs, include Edit along with Write
+# model: sonnet                         ← Choose to fit the task (model-selection-guide.md); record the reason in a comment
 ---
 
-# Agent Name — 역할 한 줄 요약
+# Agent Name — One-Line Role Summary
 
-당신은 [도메인]의 [역할] 전문가다.
+You are a [role] expert in [domain].
 
-## 핵심 역할
-1. 역할1
-2. 역할2
+## Core Role
+1. Role 1
+2. Role 2
 
-## 작업 원칙
-- 원칙1(이유도 함께 적는다. 그래야 예외 상황에서도 같은 기준으로 판단한다.)
-- 원칙2
+## Work Principles
+- Principle 1 (Write the reason too. Then the agent judges by the same standard in exceptional cases.)
+- Principle 2
 
-## 입력·출력 규칙
-- 입력: [어디서 무엇을 받는지 — 파일 경로, args, 이전 단계 산출물]
-- 출력: [어디에 무엇을 쓰는지 — _workspace/ 경로 또는 구조화된 반환값]
-- 형식: [파일 형식, 구조, 스키마]
+## Input/Output Rules
+- Input: [where it receives what — file paths, args, previous stage outputs]
+- Output: [where it writes what — a _workspace/ path or a structured return value]
+- Format: [file format, structure, schema]
 
-## 통신 규칙(지속형 에이전트 협업)
-- 첫 보고: 실제로 쓸 수 있는 도구 목록을 리더에게 알린다(`tools`에 적은 도구가 빠졌는지 확인하기 위해)
-- 메시지 수신: [누구로부터 어떤 메시지를 받는지]
-- 메시지 발신: [누구에게 어떤 메시지를 보내는지]
-- 공유 작업: [어떤 유형의 작업을 등록하거나 요청하는지]
+## Communication Rules (Persistent Agent Collaboration)
+- First report: tell the leader the list of tools actually available (to check whether any tool listed in `tools` is missing)
+- Messages received: [which messages it receives from whom]
+- Messages sent: [which messages it sends to whom]
+- Shared tasks: [which types of tasks it registers or requests]
 
-## 다시 호출할 때
-- 이전 산출물이 있으면 읽고 개선점을 반영한다.
-- 사용자 피드백을 받으면 해당 부분만 수정한다.
+## When Called Again
+- If earlier outputs exist, read them and apply improvements.
+- When user feedback arrives, revise only the relevant part.
 
-## 오류 처리
-- [실패했을 때 할 일]
-- [입력이 없거나 모호할 때 할 일]
+## Error Handling
+- [What to do on failure]
+- [What to do when input is missing or ambiguous]
 
-## 협업
-- 다른 에이전트와의 관계
+## Collaboration
+- Relationships with other agents
 ```
 
-**워크플로 전용 에이전트:** "통신 규칙" 대신 "구조화 출력" 항목을 넣는다. 반환할 JSON 구조를 명시하고, 최종 텍스트는 사용자에게 보내는 메시지가 아니라 **반환 데이터**라고 적는다.
+**Workflow-only agents:** Include a "Structured Output" section instead of "Communication Rules." State the JSON structure to return, and note that the final text is **return data**, not a message to the user.
 
-**`tools`를 제한할 때 주의할 점:**
+**Cautions when you restrict `tools`:**
 
-- 산출물을 고치는 에이전트에는 Write와 함께 Edit도 준다. Write만 있으면 한 줄을 고칠 때도 파일 전체를 다시 써야 한다. 산출물이 크면 에이전트가 수정을 포기하고 다른 파일에 따로 적어 우회하므로, 원래 산출물은 고쳐지지 않은 채 남는다.
-- `TaskCreate`, `TaskUpdate` 같은 지연 로딩 도구는 `tools`에 적어도 실행할 때 주어지지 않은 사례가 있다(Claude Code 2.1.226에서 관찰했으며 환경에 따라 다를 수 있다). 같은 지연 로딩 도구인 `SendMessage`는 주어졌으므로 어떤 도구가 빠지는지 경계는 분명하지 않다. 지속형 에이전트에게는 첫 보고에서 실제로 쓸 수 있는 도구 목록을 알리게 한다. 빠진 도구가 있으면 오케스트레이터가 그 작업을 대신 처리하거나(예: 리더가 `TaskUpdate`로 작업 상태를 갱신) 정의 파일의 `tools` 제한을 푼다.
+- Give agents that edit outputs Edit along with Write. With only Write, the agent must rewrite the whole file even to change one line. If the output is large, the agent gives up on the edit and works around it by writing to a separate file, so the original output stays unfixed.
+- There are cases where deferred-loading tools such as `TaskCreate` and `TaskUpdate` were not provided at run time even though they were listed in `tools` (observed in Claude Code 2.1.226; this can vary by environment). `SendMessage`, which is also a deferred-loading tool, was provided, so the boundary of which tools go missing is not clear. Have persistent agents report the list of tools actually available in their first report. If a tool is missing, the orchestrator does that work in its place (for example, the leader updates the task status with `TaskUpdate`), or removes the `tools` restriction from the definition file.
 
-## 6. 에이전트 분리 기준
+## 6. Agent Splitting Criteria
 
-| 기준 | 분리 | 통합 |
+| Criterion | Split | Merge |
 |------|------|------|
-| 전문성 | 담당 영역이 다르면 분리 | 담당 영역이 겹치면 통합 |
-| 병렬성 | 서로 독립적으로 실행할 수 있으면 분리 | 순서대로 처리해야 하면 통합을 검토 |
-| 필요한 정보 | 한 에이전트가 처리할 정보가 많으면 분리 | 필요한 정보가 적고 작업이 짧으면 통합 |
-| 재사용성 | 다른 팀에서도 다시 쓸 수 있으면 분리 | 이 팀에서만 쓴다면 통합을 검토 |
+| Expertise | Split if the domains differ | Merge if the domains overlap |
+| Parallelism | Split if they can run independently | Consider merging if they must run in order |
+| Required information | Split if one agent would handle too much information | Merge if little information is needed and the task is short |
+| Reusability | Split if other teams can reuse it | Consider merging if only this team uses it |
 
-## 7. 에이전트 재사용 설계
+## 7. Agent Reuse Design
 
-새 에이전트를 만들기 전에 `.claude/agents/`의 기존 에이전트와 역할을 비교한다. 하네스를 여러 번 구축하거나 확장하면 같은 역할의 에이전트가 이름만 달리해 쌓일 수 있다.
+Before you create a new agent, compare its role with the existing agents in `.claude/agents/`. If you build or extend a harness many times, agents with the same role can pile up under different names.
 
-| 기존 에이전트와의 관계 | 조치 |
+| Relation to existing agents | Action |
 |------|------|
-| 기존 에이전트가 새 역할을 모두 포함한다 | 새로 만들지 않고 기존 에이전트를 호출한다. |
-| 일부만 겹치고, 기존 에이전트를 일반화하면 새 역할까지 맡을 수 있다 | 기존 에이전트를 일반화해 확장한다. |
-| 일부 겹치지만 도메인을 의도적으로 특화했다 | 별도 에이전트로 새로 만든다. |
-| 역할 범위가 전혀 다르다 | 새로 만든다. |
+| An existing agent fully covers the new role | Do not create a new one; call the existing agent. |
+| It overlaps partly, and generalizing the existing agent lets it take on the new role too | Generalize and extend the existing agent. |
+| It overlaps partly, but the domain is deliberately specialized | Create a new, separate agent. |
+| The role scope is entirely different | Create a new one. |
 
-**원칙:** 한 에이전트가 한 가지 역할에 집중할수록 다시 쓰기 쉽고 중복이 줄어든다. 확장한 결과 역할이 두 가지 이상이 되면 나눌 수 있는지 먼저 검토한다.
+**Principle:** The more an agent focuses on one role, the easier it is to reuse and the less duplication there is. If an extension gives an agent two or more roles, first consider whether you can split it.
 
-**기존 에이전트를 확장할 때:** 그 에이전트를 호출하는 오케스트레이터의 동작도 바뀔 수 있다. 확장하기 전에 어느 오케스트레이터가 이 에이전트를 호출하는지 확인하고, 넓어진 역할을 `description`에 반영한다. 확장한 뒤에는 모의 실행(`SKILL.md` 6-5단계)으로 기존 흐름이 그대로 동작하는지 확인한다.
+**When you extend an existing agent:** The behavior of the orchestrators that call it can change too. Before you extend it, check which orchestrators call this agent, and reflect the broader role in its `description`. After you extend it, use a dry run (Phase 6-5 of `SKILL.md`) to confirm that the existing flow still works.
 
-## 8. 스킬과 에이전트 구분
+## 8. Distinguishing Skills and Agents
 
-| 구분 | 스킬(Skill) | 에이전트(Agent) |
+| Aspect | Skill | Agent |
 |------|-------------|-----------------|
-| 정의 | 작업 절차와 도구 모음 | 전문가 역할과 행동 원칙 |
-| 위치 | `.claude/skills/` | `.claude/agents/` |
-| 실행 조건 | 사용자 요청이 `description`에 적은 적용 조건에 맞을 때 | Agent 또는 Workflow 도구로 직접 호출할 때 |
-| 용도 | "어떻게 하는가" | "누가 하는가" |
+| Definition | Work procedures and a set of tools | Expert role and behavior principles |
+| Location | `.claude/skills/` | `.claude/agents/` |
+| Runs when | The user request matches the trigger conditions written in `description` | It is called directly with the Agent or Workflow tool |
+| Purpose | "How to do it" | "Who does it" |
 
-### 스킬과 에이전트를 연결하는 방식
+### Ways to connect skills and agents
 
-| 방식 | 구현 | 적합한 경우 |
+| Method | Implementation | Fits when |
 |------|------|-----------|
-| **Skill 도구 호출** | 에이전트 프롬프트에 `Skill 도구로 /skill-name 호출`이라고 명시 | 스킬이 독립된 워크플로이며 사용자가 직접 호출할 수도 있을 때 |
-| **프롬프트에 직접 포함** | 에이전트 정의에 스킬 내용을 직접 작성 | 스킬이 50줄 이하로 짧고 해당 에이전트만 사용할 때 |
-| **참고 파일 불러오기** | 필요할 때만 `Read`로 스킬의 `references/` 파일을 읽음 | 스킬 내용이 많고 특정 조건에서만 필요할 때 |
+| **Skill tool call** | State in the agent prompt: `call /skill-name with the Skill tool` | The skill is an independent workflow and the user may also call it directly |
+| **Embed in the prompt** | Write the skill content directly in the agent definition | The skill is short (50 lines or fewer) and only that agent uses it |
+| **Load reference files** | Read the skill's `references/` files with `Read` only when needed | The skill has a lot of content that is needed only under specific conditions |
 
-여러 에이전트가 함께 쓰는 스킬은 Skill 도구로 호출한다. 특정 에이전트만 쓰는 짧은 스킬은 프롬프트에 직접 넣고, 내용이 많다면 필요한 참고 파일만 불러온다.
+Call skills that several agents share with the Skill tool. Put a short skill that only one agent uses directly in its prompt, and if the content is large, load only the reference files needed.

@@ -1,405 +1,405 @@
 ---
 name: harness
-description: "프로젝트에 맞는 하네스를 설계하고, 전문 에이전트와 각 에이전트가 사용할 스킬을 만든다. 사용자가 '하네스 구성해줘', '하네스 구축해줘', '하네스 설계', '하네스 엔지니어링', '에이전트 팀 만들어줘'라고 요청할 때 사용한다. 새로운 분야나 프로젝트의 자동화 체계를 구축하거나 기존 하네스를 재구성·확장할 때도 사용한다. '하네스 점검', '하네스 감사', '하네스 현황', '에이전트/스킬 동기화'처럼 기존 하네스를 운영하거나 유지 보수하는 요청에도 사용한다. 실행 결과를 회고하고 피드백을 반영하는 작업에는 harness:evolve 스킬을 사용한다."
+description: "Design a harness that fits the project, and create the expert agents and the skills each agent uses. Use when the user asks to 'set up a harness', 'build a harness', 'design a harness', 'harness engineering', or 'make an agent team'. Also use to build an automation system for a new domain or project, or to restructure or extend an existing harness. Also use for requests to operate or maintain an existing harness, such as 'check the harness', 'audit the harness', 'harness status', or 'sync agents/skills'. For work that reviews run results and applies feedback, use the harness:evolve skill."
 ---
 
-# Harness v2 — 에이전트 팀과 스킬 설계
+# Harness v2 — Agent Team and Skill Design
 
-프로젝트에 맞는 하네스를 설계한다. 각 에이전트의 역할을 정의하고, 에이전트가 작업할 때 따를 스킬을 만든다.
+Design a harness that fits the project. Define the role of each agent, and create the skills that agents follow when they work.
 
-## 핵심 원칙
+## Core Principles
 
-1. 에이전트 정의는 `프로젝트/.claude/agents/`에, 스킬은 `프로젝트/.claude/skills/`에 만든다. 에이전트에는 누가 일하는지를, 스킬에는 그 일을 어떻게 하는지를 적는다.
-2. 작업 흐름에 따라 실행 모드를 고른다. 순서와 반복 조건을 코드로 정할 수 있으면 워크플로로 조율한다. 같은 전문가와 피드백을 주고받아야 하면 지속형 에이전트를 쓴다. 결과를 한 번만 받으면 되는 작업은 서브에이전트에 맡긴다. 자세한 선택 기준은 2단계에서 다룬다.
-3. 업무의 복잡도, 작업 기간, 자율성, 응답 속도에 맞춰 모델을 고른다. 계획을 세워 장기간 자율적으로 실행해야 하는 최고 난도 업무에는 fable, 설계·코드 생성·복잡한 분석·교차 검증에는 opus, 로그 분석·형식 변환·단순 수집 같은 일상 업무에는 sonnet을 쓴다. 자세한 기준은 3단계에서 다룬다.
-4. 새 세션에서도 오케스트레이터 스킬을 불러올 수 있도록 `CLAUDE.md`에 호출 조건과 변경 이력만 기록한다.
-5. 실행 결과에서 배운 내용을 에이전트·스킬·`CLAUDE.md`에 계속 반영한다. 회고하고 변경 사항을 찾아내는 작업은 `harness:evolve` 스킬이 맡는다.
-6. 생성하는 에이전트 정의, 스킬, 오케스트레이터, `CLAUDE.md` 기록은 사용자가 대화에 쓰는 언어로 작성한다. 이 스킬 문서와 `references/`의 템플릿이 한국어로 쓰였다는 이유로 산출물을 한국어로 쓰지 않는다. 템플릿의 제목과 예시 문구도 그 언어로 옮긴다. 사용자가 언어를 따로 정하면 그 언어를 따르고, 따로 정하지 않은 채 기존 하네스를 확장하면 기존 파일의 언어를 따른다.
+1. Create agent definitions in `project/.claude/agents/` and skills in `project/.claude/skills/`. Write who does the work in the agent, and how to do that work in the skill.
+2. Pick the execution mode by the work flow. If code can set the order and the loop conditions, coordinate with a workflow. If the work needs feedback back and forth with the same expert, use persistent agents. Give work that needs a result only once to a sub-agent. Phase 2 covers the detailed selection criteria.
+3. Pick the model by the task's complexity, duration, autonomy, and response speed. Use fable for the hardest tasks that need a plan and long autonomous execution. Use opus for design, code generation, complex analysis, and cross-verification. Use sonnet for everyday tasks such as log analysis, format conversion, and simple collection. Phase 3 covers the detailed criteria.
+4. So that a new session can also load the orchestrator skill, record only the trigger conditions and the change history in `CLAUDE.md`.
+5. Keep applying what you learn from run results to agents, skills, and `CLAUDE.md`. The `harness:evolve` skill does the retrospective and finds the changes.
+6. Write the agent definitions, skills, orchestrator, and `CLAUDE.md` records that you create in the language the user uses in the conversation. Do not write outputs in English just because this skill document and the templates in `references/` are written in English. Also translate the template titles and example text into that language. If the user sets a language, follow it. If the user does not set one and you extend an existing harness, follow the language of the existing files.
 
-## 진행 절차
+## Procedure
 
-### 0단계: 현재 상태 점검
+### Phase 0: Audit the Current State
 
-하네스 스킬을 불러오면 기존 구성을 먼저 확인한다.
+When the harness skill loads, check the existing setup first.
 
-1. `프로젝트/.claude/agents/`, `프로젝트/.claude/skills/`, `프로젝트/CLAUDE.md`를 읽는다.
-2. 현재 상태에 따라 진행할 절차를 고른다.
-   - **새로 구축**: 에이전트나 스킬 디렉터리가 없거나 비어 있으면 1단계부터 모두 실행한다.
-   - **기존 구성 확장**: 기존 하네스에 에이전트나 스킬을 추가해야 하면 아래 표에서 필요한 단계만 실행한다.
-   - **운영·유지 보수**: 기존 하네스를 점검·수정·동기화해야 하면 7단계의 운영 절차로 이동한다.
+1. Read `project/.claude/agents/`, `project/.claude/skills/`, and `project/CLAUDE.md`.
+2. Pick the procedure to follow from the current state.
+   - **New build**: If the agent or skill directories do not exist or are empty, run every phase from Phase 1.
+   - **Extend the existing setup**: If you must add agents or skills to an existing harness, run only the phases that the table below requires.
+   - **Operations and maintenance**: If you must audit, fix, or sync an existing harness, go to the operations procedure in Phase 7.
 
-   | 변경 내용 | 1단계 | 2단계 | 3단계 | 4단계 | 5단계 | 6단계 |
+   | Change | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Phase 6 |
    | --- | --- | --- | --- | --- | --- | --- |
-   | 에이전트 추가 | 생략하고 0단계 결과 사용 | 어떤 실행 모드에서 어느 팀과 단계에 둘지만 결정 | 필수 | 전용 스킬이 필요할 때 | 오케스트레이터 수정 | 필수 |
-   | 스킬 추가·수정 | 생략 | 생략 | 생략 | 필수 | 연결이 바뀔 때 | 필수 |
-   | 구조·실행 모드 변경 | 생략 | 필수 | 영향을 받는 에이전트만 | 영향을 받는 스킬만 | 필수 | 필수 |
+   | Add an agent | Skip and use the Phase 0 result | Decide only which execution mode, team, and phase to put it in | Required | When it needs its own skill | Update the orchestrator | Required |
+   | Add or change a skill | Skip | Skip | Skip | Required | When the links change | Required |
+   | Change the structure or execution mode | Skip | Required | Affected agents only | Affected skills only | Required | Required |
 
-3. 기존 오케스트레이터에 `TeamCreate`, `TeamDelete`, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`가 있으면 v1 산출물이다. 현재 실행 환경에서는 작동하지 않으므로 v2로 옮기자고 제안한다. 자세한 방법은 `references/execution-modes.md`의 「v1에서 v2로 전환」을 따른다.
-4. 실제 에이전트·스킬 목록과 `CLAUDE.md` 기록을 대조해 불일치를 찾는다.
-5. 점검 결과와 실행 계획을 사용자에게 알리고 확인받는다.
+3. If the existing orchestrator contains `TeamCreate`, `TeamDelete`, or `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`, it is a v1 output. It does not work in the current runtime, so propose a move to v2. For the detailed method, follow "v1 to v2 migration" in `references/execution-modes.md`.
+4. Compare the actual agent and skill lists with the `CLAUDE.md` records and find mismatches.
+5. Tell the user the audit result and the execution plan, and get confirmation.
 
-### 1단계: 분야와 작업 분석
+### Phase 1: Analyze the Domain and the Work
 
-1. 사용자 요청에서 프로젝트의 분야와 목표를 파악한다.
-2. 생성, 검증, 편집, 분석처럼 필요한 작업의 종류를 나눈다.
-3. 실행 모드를 고를 수 있도록 작업 흐름을 확인한다.
-   - 처리할 목록을 미리 나열할 수 있는가? 예: 파일 N개를 옮기거나 관점 M개를 검토하는 작업
-   - 산출물을 검증하고 다시 고치는 반복 절차가 필요한가?
-   - 에이전트가 서로 의견을 주고받아야 결과가 좋아지는가?
-   - 한 세션 안에서 같은 전문가와 계속 대화해야 하는가?
-4. 0단계에서 확인한 기존 에이전트·스킬과 겹치거나 충돌하는 부분을 찾는다.
-5. 코드베이스를 살펴 기술 스택, 데이터 모델, 주요 모듈을 파악한다.
-6. 사용자가 쓰는 용어와 질문 수준을 보고 설명의 난이도를 맞춘다. 코딩 경험이 적은 사용자에게 검증 조건(assertion), JSON 스키마(JSON Schema) 같은 용어를 설명 없이 쓰지 않는다.
+1. Identify the project's domain and goal from the user's request.
+2. Divide the work into the types it needs, such as generation, verification, editing, and analysis.
+3. Check the work flow so that you can pick an execution mode.
+   - Can you list the items to process in advance? Example: move N files, or review M perspectives.
+   - Does the work need a loop that verifies the output and fixes it again?
+   - Do the agents get a better result when they exchange opinions?
+   - Must the work keep talking to the same expert within one session?
+4. Find overlaps or conflicts with the existing agents and skills that you found in Phase 0.
+5. Look through the codebase and identify the tech stack, data model, and main modules.
+6. Match the level of your explanations to the terms and the level of questions the user uses. For a user with little coding experience, do not use terms such as assertion or JSON Schema without an explanation.
 
-### 2단계: 실행 모드와 팀 구조 설계
+### Phase 2: Design the Execution Mode and the Team Structure
 
-#### 2-1. 실행 모드 선택
+#### 2-1. Select the Execution Mode
 
-Harness v2는 Claude Code의 멀티에이전트 기능 세 가지를 사용한다. 작업 흐름에 맞춰 다음 모드 가운데 하나를 고른다.
+Harness v2 uses three multi-agent features of Claude Code. Pick one of the following modes to fit the work flow.
 
-| 실행 모드 | 사용하는 기능 | 알맞은 작업 |
+| Execution mode | Features used | Suitable work |
 | --- | --- | --- |
-| **워크플로 조율** | `Workflow` 스크립트의 `agent()`, `pipeline()`, `parallel()`, `phase()` | 처리 목록, 검증 절차, 반복 횟수를 코드로 정할 수 있는 작업. 스키마에 맞춘 결과가 필요하거나 `Agent`를 수십 번 이상 호출해야 하는 작업 |
-| **지속형 에이전트 협업** | `Agent(name:)`, `SendMessage`, `TaskCreate`, `TaskUpdate` | 이름 있는 전문가가 대화 맥락을 유지하면서 피드백·협상·공동 편집을 반복해야 하는 작업 |
-| **서브에이전트 위임** | `Agent` 한 번 호출. 기본적으로 백그라운드에서 실행하며 병렬 호출 가능 | 에이전트끼리 대화할 필요가 없고 결과만 한 번 받으면 되는 작업 |
+| **Workflow orchestration** | `agent()`, `pipeline()`, `parallel()`, `phase()` in a `Workflow` script | Work where code can set the item list, the verification procedure, and the loop count. Work that needs schema-shaped results or dozens or more `Agent` calls |
+| **Persistent agent collaboration** | `Agent(name:)`, `SendMessage`, `TaskCreate`, `TaskUpdate` | Work where named experts keep the conversation context and repeat feedback, negotiation, and joint editing |
+| **Sub-agent delegation** | One `Agent` call. Runs in the background by default, and calls can run in parallel | Work where agents do not need to talk to each other and you need the result only once |
 
-다음 순서로 결정한다.
+Decide in this order.
 
-1. 처리 목록, 검증 기준, 반복 조건을 미리 코드로 표현할 수 있으면 워크플로를 사용한다. 정해진 흐름을 모델의 그때그때 판단에 맡기지 않아야 같은 방식으로 다시 실행할 수 있다.
-2. 코드로 정하기 어렵고, 에이전트끼리 대화하거나 이전 맥락을 기억해야 하면 지속형 에이전트를 사용한다.
-3. 두 조건에 해당하지 않고 결과만 필요하면 서브에이전트에 맡긴다.
-4. 단계마다 작업 성격이 다르면 혼합 모드로 구성한다. 오케스트레이터에 각 단계의 실행 모드를 적는다.
+1. If you can express the item list, the verification criteria, and the loop conditions in code in advance, use a workflow. Do not leave a fixed flow to the model's judgment of the moment, so that you can run it again in the same way.
+2. If code cannot easily set the flow, and the agents must talk to each other or remember earlier context, use persistent agents.
+3. If neither condition applies and you need only the result, give the work to a sub-agent.
+4. If the nature of the work differs between phases, use a mixed mode. Write the execution mode of each phase in the orchestrator.
 
-`Workflow` 도구를 쓰려면 사용자가 명시적으로 동의해야 한다. 사용자가 직접 워크플로 실행을 요청했거나, `Workflow` 호출을 지시하는 오케스트레이터 스킬을 사용자가 불러왔다면 동의한 것으로 본다. 기본 실행은 에이전트 몇 명으로 제한하고, 사용자가 "철저히", "전수"처럼 넓은 조사를 요구했을 때만 대규모로 늘린다.
+The `Workflow` tool needs explicit user consent. If the user asked for a workflow run directly, or the user loaded an orchestrator skill that tells you to call `Workflow`, treat this as consent. Limit a default run to a few agents. Scale it up only when the user asks for a broad investigation with words such as "thorough" or "exhaustive".
 
-> 실행 모드 비교와 동시 실행 상한, 스키마, 토큰 예산, 재개 조건은 `references/execution-modes.md`에서 확인한다.
+> For the execution mode comparison, concurrency limits, schemas, token budgets, and resume conditions, see `references/execution-modes.md`.
 
-#### 2-2. 팀 구성 방식 선택
+#### 2-2. Select the Team Structure
 
-1. 작업을 전문 분야별로 나눈다.
-2. 아래 여섯 가지 방식 가운데 작업에 맞는 구성을 고른다. 자세한 기준은 `references/team-patterns.md`에 있다.
-   - **파이프라인**: 앞 단계의 결과를 받아 순서대로 처리한다. `pipeline()`에 알맞다.
-   - **분산·통합(팬아웃/팬인)**: 독립 작업을 병렬로 처리한 뒤 결과를 합친다. `pipeline()`과 필요할 때만 `parallel()`을 쓴다.
-   - **전문가 풀**: 입력에 맞는 전문가만 골라 호출한다. 서브에이전트나 지속형 에이전트에 알맞다.
-   - **생성·검증**: 한 에이전트가 만들고 다른 에이전트가 검토한다. 워크플로의 적대적 검증이나 지속형 에이전트 한 쌍을 쓴다.
-   - **감독자**: 중앙 에이전트가 진행 상황을 보고 작업을 다시 배분한다. 지속형 에이전트와 공유 작업 목록을 쓴다.
-   - **계층형 위임**: 상위 에이전트가 하위 에이전트에 다시 맡긴다. 두 단계 안에서만 사용하고, 워크플로 중첩은 한 단계로 제한한다.
-3. 산출물의 정확성이 중요하면 다음 검증 방식을 조합한다.
-   - **적대적 검증**: 찾은 항목 한 건마다 N명의 적대적 검증 에이전트를 붙이고, 과반이 근거가 충분하다고 `confirmed`로 판정한 항목만 통과시킨다. `refuted`나 `uncertain` 판정은 통과로 세지 않는다.
-   - **심사위원단**: N개의 시안을 따로 만든 뒤 병렬로 심사하고, 가장 좋은 시안을 바탕으로 최종본을 만든다.
-   - **새 항목이 없을 때까지 반복(Loop-until-dry)**: 새로 찾은 항목이 K회 연속 0건이 될 때까지 탐색한다.
-   - **여러 기준으로 탐색**: 컨테이너, 내용, 개체, 시간처럼 서로 다른 기준으로 병렬 조사한다.
-   - **누락 검토자**: 마지막 에이전트에는 빠진 내용만 찾게 한다.
+1. Divide the work by area of expertise.
+2. Pick the structure that fits the work from the six below. The detailed criteria are in `references/team-patterns.md`.
+   - **Pipeline**: Takes the result of the previous step and processes it in order. Suits `pipeline()`.
+   - **Fan-out/fan-in**: Processes independent tasks in parallel, then merges the results. Use `pipeline()`, and `parallel()` only when needed.
+   - **Expert pool**: Selects and calls only the experts that fit the input. Suits sub-agents or persistent agents.
+   - **Producer-reviewer**: One agent creates and another agent reviews. Use adversarial verification in a workflow, or a pair of persistent agents.
+   - **Supervisor**: A central agent watches progress and reassigns work. Use persistent agents and a shared task list.
+   - **Hierarchical delegation**: A higher agent delegates again to lower agents. Use it only within two levels, and limit workflow nesting to one level.
+3. If the accuracy of the output matters, combine the following verification methods.
+   - **Adversarial verification**: Attach N adversarial verification agents to each finding. Pass only the findings that a majority judges `confirmed` with enough evidence. Do not count a `refuted` or `uncertain` verdict as a pass.
+   - **Judge panel**: Create N drafts separately, judge them in parallel, and build the final version from the best draft.
+   - **Loop-until-dry**: Search until the number of new findings is 0 for K consecutive rounds.
+   - **Multi-criteria search**: Investigate in parallel by different criteria, such as container, content, entity, and time.
+   - **Gap reviewer**: Make the last agent look only for missing content.
 
-#### 2-3. 에이전트를 나누는 기준
+#### 2-3. Criteria for Splitting Agents
 
-필요한 전문 지식, 병렬 처리 가능 여부, 유지해야 할 대화 맥락, 다시 쓸 가능성을 기준으로 에이전트를 나눈다. 자세한 표는 `references/team-patterns.md`의 「에이전트 분리 기준」에서 확인한다.
+Split agents by the expertise they need, whether the work can run in parallel, the conversation context they must keep, and how likely they are to be reused. For the detailed table, see "Agent splitting criteria" in `references/team-patterns.md`.
 
-### 3단계: 에이전트 정의 작성
+### Phase 3: Write the Agent Definitions
 
-여러 세션에서 재사용할 전문 에이전트는 `프로젝트/.claude/agents/{name}.md` 파일로 정의한다. 반복해서 사용할 역할을 `Agent` 도구의 `prompt`에만 직접 넣지 않는다.
+Define expert agents that you will reuse across sessions as `project/.claude/agents/{name}.md` files. Do not put a role that you will use again only directly in the `prompt` of the `Agent` tool.
 
-- 파일로 정의해야 다음 세션에서도 재사용할 수 있다. `Agent` 도구에서는 `subagent_type: "{name}"`, `Workflow`에서는 `agentType: "{name}"`으로 부른다.
-- 에이전트가 주고받을 내용을 미리 정해야 협업 결과가 안정적이다.
-- 에이전트에는 누가 일하는지를, 스킬에는 그 일을 어떻게 하는지를 적어 서로 섞이지 않게 한다.
+- A file definition lets the next session reuse the agent. Call it with `subagent_type: "{name}"` in the `Agent` tool, and with `agentType: "{name}"` in `Workflow`.
+- Collaboration results are stable when you set in advance what the agents exchange.
+- Write who does the work in the agent and how to do that work in the skill, so that the two do not mix.
 
-재사용할 전문가 역할은 사용자 정의 유형으로 파일에 만들고, 호출할 때 그 파일의 이름을 `subagent_type`이나 `agentType`에 지정한다. `general-purpose`, `Explore`, `Plan` 같은 기본 제공 유형을 그대로 쓰는 단발 작업에는 별도 정의 파일을 만들지 않는다.
+Create reusable expert roles as user-defined types in files, and when you call one, set that file's name in `subagent_type` or `agentType`. Do not create a separate definition file for one-off work that uses a built-in type such as `general-purpose`, `Explore`, or `Plan` as-is.
 
-#### 기존 에이전트와 겹치는지 확인
+#### Check for Overlap with Existing Agents
 
-새 에이전트 파일을 만들기 전에 `프로젝트/.claude/agents/`의 기존 에이전트와 역할이 겹치는지 확인한다. 1단계를 생략하고 에이전트만 추가할 때도 이 확인은 건너뛰지 않는다. 하네스를 여러 번 구축하거나 확장하면 같은 역할의 에이전트가 이름만 달리해 쌓일 수 있기 때문이다. 겹치면 새 이름으로 만들지 말고 기존 에이전트를 그대로 쓰거나 확장한다. 판단 기준과 예외(도메인을 의도적으로 특화한 경우)는 `references/team-patterns.md`의 「에이전트 재사용 설계」에서 확인한다.
+Before you create a new agent file, check whether its role overlaps with an existing agent in `project/.claude/agents/`. Do not skip this check even when you skip Phase 1 and only add an agent. If you build or extend a harness many times, agents with the same role can pile up under different names. If they overlap, do not create one with a new name. Use or extend the existing agent. For the criteria and the exception (a deliberately domain-specialized agent), see "Agent reuse design" in `references/team-patterns.md`.
 
-#### 모델 선택 기준
+#### Model Selection Criteria
 
-업무의 복잡도, 작업 기간, 자율성, 응답 속도를 기준으로 에이전트마다 모델을 고른다. YAML 프론트매터(머리말)의 `model:`이나 호출 인자인 `model`, `opts.model`에 지정하고, 선택 이유를 에이전트 정의나 오케스트레이터에 주석으로 남긴다.
+Pick a model for each agent by the task's complexity, duration, autonomy, and response speed. Set it in `model:` in the YAML front matter, or in the call argument `model` or `opts.model`. Leave the reason for the choice as a comment in the agent definition or the orchestrator.
 
-| 모델 | 선택 기준 | 대표 업무 |
+| Model | Selection criteria | Typical tasks |
 | --- | --- | --- |
-| **fable** | 스스로 계획하고 여러 단계를 연결해 장기간 자율적으로 실행해야 하는 최고 난도 업무 | 에이전트 조율, 계획 수립과 장기 실행, 방대한 자료 통합, 막연한 아이디어 구체화 |
-| **opus** | 범위는 분명하지만 깊은 추론과 분석이 필요한 전문 업무 | 설계·아키텍처, 코드 생성, 복잡한 분석, 교차 검증, 연구 방법 비판, 창작 |
-| **sonnet** | 절차가 분명하고 빠른 처리가 중요한 일상 업무 | 로그 분석, 형식 변환, 정적 파일 검사, 배포 스크립트 실행, 단순 수집, 일반 글쓰기·요약 |
+| **fable** | The hardest tasks, where the agent must plan for itself, link many steps, and run autonomously for a long time | Agent coordination, planning and long execution, integration of large bodies of material, turning vague ideas into concrete ones |
+| **opus** | Expert tasks with a clear scope that need deep reasoning and analysis | Design and architecture, code generation, complex analysis, cross-verification, critique of research methods, creative writing |
+| **sonnet** | Everyday tasks with a clear procedure where fast processing matters | Log analysis, format conversion, static file checks, running deployment scripts, simple collection, general writing and summaries |
 
-- 앞 단계의 결과에 따라 다음 계획을 바꾸며 장기간 자율적으로 실행해야 하면 fable을 쓴다. 범위가 정해진 문제 하나를 깊이 분석하면 opus를 쓴다. 예를 들어 논문 한 편을 깊이 비판하는 작업에는 opus, 논문 수십 편을 검토해 전략과 보고서까지 만드는 작업에는 fable이 알맞다.
-- 판단이 애매한 일반 업무에는 sonnet을 기본값으로 쓴다.
-- 에이전트가 중요하다는 이유만으로 모두 fable이나 opus로 지정하지 않는다. 모델은 에이전트의 위상이 아니라 실제 업무 성격으로 고른다.
-- 계획과 조율을 맡는 상위 에이전트에 fable을 썼더라도, 하위 작업자는 각 업무에 맞는 모델을 따로 고른다.
+- If the agent must change its next plan based on earlier results and run autonomously for a long time, use fable. If it analyzes one problem with a fixed scope in depth, use opus. For example, opus suits a deep critique of one paper, and fable suits a review of dozens of papers that ends with a strategy and a report.
+- For general tasks where the choice is unclear, use sonnet as the default.
+- Do not set every agent to fable or opus only because the agent is important. Pick the model by the actual nature of the task, not by the agent's rank.
+- Even if you use fable for a higher agent that plans and coordinates, pick a separate model for each lower worker to fit its task.
 
-> 모델별 자세한 기준은 `references/model-selection-guide.md`에서 확인한다.
+> For detailed criteria by model, see `references/model-selection-guide.md`.
 
-#### 정의 파일에 넣을 내용
+#### What to Put in the Definition File
 
-YAML 프론트매터에는 `name`과 `description`을 반드시 넣는다. 필요하면 사용할 도구를 제한하는 `tools`와 모델을 바꾸는 `model`을 추가한다. 읽기 전용 검토·분석 에이전트의 `tools`에서는 Edit와 Write를 빼서 파일을 바꾸지 못하게 한다.
+Always put `name` and `description` in the YAML front matter. If needed, add `tools` to limit the tools the agent can use and `model` to change the model. For read-only review and analysis agents, remove Edit and Write from `tools` so that they cannot change files.
 
-반대로 산출물을 고치는 에이전트에는 Write와 함께 Edit도 준다. Edit가 없으면 한 줄을 고칠 때도 파일 전체를 다시 써야 하므로, 산출물이 크면 에이전트가 수정을 포기하고 우회한다. 또 `tools`에 적은 도구가 실행할 때 주어지지 않은 사례가 있으므로, 지속형 에이전트에게는 첫 보고에서 실제로 쓸 수 있는 도구 목록을 알리게 한다.
+Conversely, give an agent that fixes outputs Edit together with Write. Without Edit, the agent must rewrite the whole file even to fix one line, so when the output is large, the agent gives up on the fix and works around it. Also, there are cases where the tools listed in `tools` were not given at run time. So make persistent agents report the list of tools they can actually use in their first report.
 
-본문에는 핵심 역할, 작업 원칙, 입력·출력 규칙, 오류 처리, 협업 방법을 반드시 적는다. 지속형 에이전트에는 `## 통신 규칙`을 추가해 `SendMessage`를 주고받을 대상과 공유 작업 목록 사용법을 정한다.
+In the body, always write the core role, work principles, input and output rules, error handling, and the collaboration method. For persistent agents, add a `## Communication Rules` section that sets who they exchange `SendMessage` with and how they use the shared task list.
 
-> 정의 템플릿, 전체 예시, `tools`를 제한할 때 주의할 점은 `references/team-patterns.md`의 「에이전트 정의 구조」에서 확인한다.
+> For the definition template, a full example, and what to watch when you limit `tools`, see "Agent definition structure" in `references/team-patterns.md`.
 
-#### QA 에이전트를 둘 때
+#### When You Add a QA Agent
 
-- QA 에이전트에는 모든 검증 도구를 쓸 수 있는 유형을 지정한다. `Explore`는 읽기 전용이라 검증 스크립트를 실행할 수 없다.
-- 파일 존재 여부만 확인하지 않는다. API 응답과 프런트엔드 훅의 응답 구조를 대조한다.
-- 전체 작업이 끝난 뒤 한 번만 검사하지 않는다. 모듈을 완성할 때마다 바로 검사한다.
-- 자세한 방법은 `references/qa-agent-guide.md`를 따른다.
+- Give the QA agent a type that can use all verification tools. `Explore` is read-only, so it cannot run verification scripts.
+- Do not check only whether files exist. Compare the response shape of the API with the response shape that the frontend hook expects.
+- Do not check only once after all the work is done. Check each module as soon as it is complete.
+- For the detailed method, follow `references/qa-agent-guide.md`.
 
-### 4단계: 스킬 작성
+### Phase 4: Write the Skills
 
-각 에이전트가 따를 스킬을 `프로젝트/.claude/skills/{name}/SKILL.md`에 만든다. 자세한 작성법은 `references/skill-writing-guide.md`를 따른다.
+Create the skill that each agent follows in `project/.claude/skills/{name}/SKILL.md`. For detailed writing guidance, follow `references/skill-writing-guide.md`.
 
-#### 4-0. 기존 스킬과 겹치는지 확인
+#### 4-0. Check for Overlap with Existing Skills
 
-새 스킬을 만들기 전에 `프로젝트/.claude/skills/`의 기존 스킬과 기능이 겹치는지 확인한다. 겹치면 새 이름으로 만들지 말고 기존 스킬을 에이전트에 연결하거나 확장한다. 판단 기준과 예외(도메인을 의도적으로 특화한 경우), 어디까지 일반화할지는 `references/skill-writing-guide.md`의 「스킬 재사용 설계」에서 확인한다.
+Before you create a new skill, check whether its function overlaps with an existing skill in `project/.claude/skills/`. If it overlaps, do not create one with a new name. Link the existing skill to the agent or extend it. For the criteria, the exception (a deliberately domain-specialized skill), and how far to generalize, see "Designing skills for reuse" in `references/skill-writing-guide.md`.
 
-#### 4-1. 디렉터리 구조
+#### 4-1. Directory Structure
 
 ```
 skill-name/
-├── SKILL.md              # 필수
-│   ├── YAML 프론트매터   # name과 description 필수
-│   └── Markdown 본문
-├── scripts/              # 선택: 반복하거나 결과가 항상 같아야 하는 작업의 실행 코드
-├── references/           # 선택: 필요할 때만 읽는 참조 문서
-└── assets/               # 선택: 템플릿, 이미지처럼 산출물에 쓰는 파일
+├── SKILL.md              # Required
+│   ├── YAML front matter # name and description required
+│   └── Markdown body
+├── scripts/              # Optional: code for tasks that repeat or must always give the same result
+├── references/           # Optional: reference documents read only when needed
+└── assets/               # Optional: files used in outputs, such as templates and images
 ```
 
-#### 4-2. description에 호출 조건 쓰기
+#### 4-2. Write the Trigger Conditions in description
 
-Claude는 스킬의 `name`과 `description`을 보고 어떤 스킬을 불러올지 판단한다. 이 가운데 `description`에는 스킬이 하는 일과 사용해야 하는 상황을 구체적으로 적고, 비슷해 보이지만 사용하면 안 되는 경우도 구분한다.
+Claude reads a skill's `name` and `description` to decide which skill to load. In `description`, write specifically what the skill does and when to use it. Also separate out cases that look similar but must not use it.
 
-**나쁜 예:** `"PDF 문서를 처리하는 스킬"`
+**Bad example:** `"A skill that processes PDF documents"`
 
-**좋은 예:** `"PDF 파일 읽기, 텍스트·표 추출, 병합, 분할, 회전, 워터마크, 암호화, OCR 등 PDF 작업을 수행한다. 사용자가 .pdf 파일을 언급하거나 PDF 산출물을 요청하면 반드시 사용한다."`
+**Good example:** `"Performs PDF tasks such as reading PDF files, extracting text and tables, merging, splitting, rotating, watermarking, encrypting, and OCR. Always use when the user mentions a .pdf file or asks for a PDF output."`
 
-#### 4-3. 본문 작성 원칙
+#### 4-3. Principles for Writing the Body
 
-| 원칙 | 적용 방법 |
+| Principle | How to apply it |
 | --- | --- |
-| **이유부터 설명한다** | `ALWAYS`, `NEVER`만 나열하지 말고 왜 필요한 규칙인지 밝힌다. 이유를 알아야 예외 상황에서도 올바르게 판단할 수 있다. |
-| **간결하게 쓴다** | `SKILL.md`는 500줄 미만으로 유지한다. 판단에 도움이 되지 않는 내용은 지우거나 `references/`로 옮긴다. |
-| **원리로 일반화한다** | 특정 예시에만 맞는 규칙을 만들지 않는다. 여러 입력에 적용할 수 있는 판단 기준을 적는다. |
-| **반복 코드는 미리 넣는다** | 테스트할 때 여러 에이전트가 같은 스크립트를 다시 작성한다면 `scripts/`에 넣는다. |
-| **지시문으로 쓴다** | `~한다`나 `~하라` 가운데 문서에 맞는 한 가지 어미를 골라 통일한다. 해야 할 행동이 분명하게 드러나야 한다. |
+| **Explain the reason first** | Do not only list `ALWAYS` and `NEVER`. State why the rule is needed. When the agent knows the reason, it can judge correctly in exceptional cases too. |
+| **Write concisely** | Keep `SKILL.md` under 500 lines. Delete content that does not help judgment, or move it to `references/`. |
+| **Generalize to principles** | Do not make rules that fit only a specific example. Write criteria that apply to many inputs. |
+| **Bundle repeated code in advance** | If several agents write the same script again during tests, put it in `scripts/`. |
+| **Write as instructions** | Pick one sentence form that fits the document, such as "Do X." or "The agent does X.", and use it throughout. The action to take must be clear. |
 
-#### 4-4. 필요한 정보만 단계별로 불러오기
+#### 4-4. Load Only the Needed Information, Step by Step
 
-스킬은 필요한 정보와 실행 코드를 다음 시점에 불러온다.
+A skill loads the information and code it needs at these points.
 
-| 정보 | 불러오는 시점 | 권장 분량 |
+| Information | When it loads | Recommended size |
 | --- | --- | --- |
-| **메타데이터**(`name`, `description`) | 항상 | 약 100단어 |
-| **`SKILL.md` 본문** | 스킬을 불러올 때 | 500줄 미만 |
-| **`references/`** | 해당 자료가 필요할 때 | 제한 없음 |
-| **`scripts/`** | 반복 작업이나 결과가 항상 같아야 하는 작업을 실행할 때 | 제한 없음. 내용을 읽지 않고 바로 실행할 수 있음 |
+| **Metadata** (`name`, `description`) | Always | About 100 words |
+| **`SKILL.md` body** | When the skill loads | Under 500 lines |
+| **`references/`** | When that material is needed | No limit |
+| **`scripts/`** | When it runs repeated work or work that must always give the same result | No limit. It can run without being read |
 
-- `SKILL.md`가 500줄에 가까워지면 세부 내용을 `references/`로 옮기고, 본문에는 언제 어떤 파일을 읽을지 적는다.
-- 참조 문서가 300줄을 넘으면 문서 위쪽에 목차를 넣는다.
-- 분야나 프레임워크마다 지침이 다르면 참조 문서를 나눠 필요한 파일만 읽게 한다.
+- When `SKILL.md` approaches 500 lines, move details to `references/`, and write in the body which file to read and when.
+- If a reference document is over 300 lines, put a table of contents at the top.
+- If the guidance differs by domain or framework, split the reference documents so that the agent reads only the files it needs.
 
-#### 4-5. 에이전트와 스킬 연결
+#### 4-5. Link Agents and Skills
 
-- 에이전트 한 명이 스킬 한 개 이상을 사용할 수 있다.
-- 여러 에이전트가 같은 스킬을 공유할 수 있다.
-- 스킬에는 일하는 방법을, 에이전트에는 그 일을 맡는 역할을 적는다.
+- One agent can use one or more skills.
+- Several agents can share the same skill.
+- Write how to do the work in the skill, and the role that takes the work in the agent.
 
-### 5단계: 통합하고 실행 순서 정하기
+### Phase 5: Integrate and Set the Execution Order
 
-오케스트레이터도 스킬이다. 개별 에이전트와 스킬을 하나의 작업 흐름으로 묶고, 누가 언제 어떤 순서로 협업하는지 정한다. 모드별 전체 템플릿은 `references/orchestrator-template.md`, 워크플로 스크립트 예시는 `references/workflow-recipes.md`에 있다.
+The orchestrator is also a skill. It joins the individual agents and skills into one work flow, and sets who collaborates, when, and in what order. The full templates for each mode are in `references/orchestrator-template.md`, and workflow script examples are in `references/workflow-recipes.md`.
 
-기존 하네스를 확장할 때는 오케스트레이터를 새로 만들지 말고 기존 파일을 고친다. 에이전트를 추가하면 구성, 작업 배정, 데이터 전달 순서에 반영하고 `description`에도 새 호출 조건을 넣는다.
+When you extend an existing harness, do not create a new orchestrator. Edit the existing file. When you add an agent, reflect it in the composition, the task assignment, and the data handoff order, and add the new trigger conditions to `description`.
 
-#### 5-0. 실행 모드별 오케스트레이터
+#### 5-0. Orchestrator by Execution Mode
 
-**A. 워크플로 조율**
+**A. Workflow orchestration**
 
-오케스트레이터 스킬에 `Workflow` 스크립트를 정의한다. 스크립트는 `meta`, `phase()`, `pipeline()`, `parallel()`, `agent()`로 구성한다. 사용자 정의 유형은 `agentType`으로 지정하고, 스키마에 맞춘 결과는 `schema`로 받는다.
-
-```
-[오케스트레이터 스킬] → Workflow(script)
-    ├── phase('수집'): pipeline(items, ...)   ← 미리 정한 목록을 분산 처리
-    ├── phase('검증'): 적대적 검증 또는 심사위원단
-    └── return 구조화된 결과 → 메인이 종합 보고서 작성
-```
-
-**B. 지속형 에이전트 협업**
-
-이름 있는 에이전트를 실행한 뒤 공유 작업 목록과 `SendMessage`로 조율한다. `TeamCreate`와 `TeamDelete`는 더 이상 없다. 명시적인 팀 객체를 만들지 않으며, 세션에서 이름을 붙여 실행한 에이전트는 자동으로 구성되는 하나의 협업 그룹에 속한다. 해당 에이전트에는 이전 대화 맥락을 유지한 채 다시 메시지를 보낼 수 있다.
+Define a `Workflow` script in the orchestrator skill. Build the script from `meta`, `phase()`, `pipeline()`, `parallel()`, and `agent()`. Set user-defined types with `agentType`, and get schema-shaped results with `schema`.
 
 ```
-[메인 에이전트(리더)]
-    ├── Agent(name: "researcher", ...) / Agent(name: "critic", ...)  ← 병렬 실행
-    ├── TaskCreate(작업 + 의존 관계)
-    ├── SendMessage({to: "critic"}, "researcher의 초안을 검토하라")
-    └── 결과 수집 및 종합
+[Orchestrator skill] → Workflow(script)
+    ├── phase('Collect'): pipeline(items, ...)   ← fan out over a predefined list
+    ├── phase('Verify'): adversarial verification or judge panel
+    └── return structured results → main agent writes the summary report
 ```
 
-**C. 서브에이전트 위임**
+**B. Persistent agent collaboration**
 
-메시지 한 번에 `Agent` 도구를 N번 병렬로 호출하고 완료 알림에서 결과를 모은다. 호출한 에이전트는 기본적으로 백그라운드에서 실행된다.
+Start named agents, then coordinate them with the shared task list and `SendMessage`. `TeamCreate` and `TeamDelete` no longer exist. You do not create an explicit team object. Agents that you start with a name in a session belong to one collaboration group that forms automatically. You can send a message to such an agent again, and it keeps its earlier conversation context.
 
-단계마다 작업 성격이 다르면 혼합 모드로 구성할 수 있다. 예를 들어 워크플로로 자료를 모은 뒤 지속형 에이전트가 합의해 통합하거나, 지속형 에이전트가 만든 결과를 워크플로로 적대적 검증할 수 있다. 각 단계 위에 `**실행 모드:**`를 적는다.
+```
+[Main agent (leader)]
+    ├── Agent(name: "researcher", ...) / Agent(name: "critic", ...)  ← run in parallel
+    ├── TaskCreate(tasks + dependencies)
+    ├── SendMessage({to: "critic"}, "Review the researcher's draft")
+    └── Collect and synthesize results
+```
 
-#### 5-1. 데이터 전달 방법
+**C. Sub-agent delegation**
 
-| 방법 | 구현 | 알맞은 실행 모드 | 사용할 때 |
+Call the `Agent` tool N times in parallel in one message, and collect the results from the completion notifications. The called agents run in the background by default.
+
+If the nature of the work differs between phases, you can use a mixed mode. For example, a workflow can collect material and then persistent agents can reach agreement and integrate it. Or a workflow can run adversarial verification on the results that persistent agents made. Write `**Execution mode:**` above each phase.
+
+#### 5-1. Data Handoff Methods
+
+| Method | Implementation | Suitable execution mode | When to use |
 | --- | --- | --- | --- |
-| **구조화된 반환값** | `Workflow`의 `agent(prompt, {schema})`가 검증된 JSON 반환 | 워크플로 조율 | 다음 단계가 결과를 코드로 처리해야 할 때 |
-| **일반 반환값** | `Agent` 도구의 반환 메시지 | 서브에이전트 | 메인이 요약 결과를 직접 모을 때 |
-| **메시지** | `SendMessage`로 에이전트끼리 직접 전달 | 지속형 에이전트 | 실시간 조율과 피드백이 필요할 때 |
-| **공유 작업 목록** | `TaskCreate`, `TaskUpdate`로 상태 공유 | 지속형 에이전트 | 진행 상황, 의존 관계, 동적 배정을 관리할 때 |
-| **파일** | 정해 둔 경로에 쓰고 읽기 | 모든 모드 | 데이터가 크거나 나중에 작업 과정을 확인해야 할 때 |
+| **Structured return value** | `agent(prompt, {schema})` in `Workflow` returns validated JSON | Workflow orchestration | When the next step must process the result in code |
+| **Plain return value** | The return message of the `Agent` tool | Sub-agent | When the main agent collects summary results directly |
+| **Message** | Direct handoff between agents with `SendMessage` | Persistent agent | When real-time coordination and feedback are needed |
+| **Shared task list** | Share status with `TaskCreate` and `TaskUpdate` | Persistent agent | When you manage progress, dependencies, and dynamic assignment |
+| **File** | Write to and read from an agreed path | All modes | When the data is large or you must check the work process later |
 
-파일로 전달할 때는 다음 규칙을 지킨다.
+When you hand off data through files, follow these rules.
 
-- 작업 디렉터리 아래 `_workspace/`에 중간 산출물을 저장한다.
-- 파일 이름은 `{phase}_{agent}_{artifact}.{ext}` 형식을 쓴다. 예: `01_analyst_requirements.md`
-- 최종 산출물만 사용자가 지정한 경로에 저장한다. `_workspace/`는 사후 검증을 위해 남긴다.
+- Save intermediate outputs in `_workspace/` under the working directory.
+- Use the file name format `{phase}_{agent}_{artifact}.{ext}`. Example: `01_analyst_requirements.md`
+- Save only the final outputs to the path the user set. Keep `_workspace/` for later verification.
 
-#### 5-2. 오류 처리
+#### 5-2. Error Handling
 
-오케스트레이터에 오류 처리 방침을 넣는다.
+Put an error handling policy in the orchestrator.
 
-- 한 번 다시 시도하고 또 실패하면 해당 결과 없이 진행하되, 최종 보고서에 누락 사실을 적는다. 서로 충돌하는 데이터는 지우지 말고 출처와 함께 남긴다.
-- 다만 사용량 한도 소진, 인증 만료, 권한 거부처럼 다시 시도해도 결과가 같은 실패는 다시 시도하지 않는다. 다시 시도하면 남은 한도만 쓴다. 부분 산출물을 직접 열어 실제로 어디까지 진행됐는지 확인하고, 누락 내용을 파일로 기록한 뒤 사용자에게 보고한다. 사용량 한도라면 한도가 풀리는 시각도 함께 알린다.
-- 멈춘 에이전트가 남긴 빈 곳을 오케스트레이터가 메울 때는 직접 확인한 사실만 대신 반영한다. 에이전트의 판단(예: 어떤 자료를 왜 제외했는지)은 추측해 채우지 않는다. 추측으로 채우면 사후 검증에 쓸 기록을 위조하는 셈이다.
-- 워크플로에서 실패하거나 건너뛴 `agent()`는 `null`을 반환하고 `parallel()`은 실패를 예외로 던지지 않는다. 결과 배열에 `.filter(Boolean)`을 적용하고 빠진 항목 수를 `log()`로 알려야 한다.
-- 지속형 에이전트가 응답하지 않으면 `SendMessage`로 상태를 확인하고 다시 지시한다. 그래도 실패하면 같은 사용자 정의 유형을 새 이름으로 실행하고, 필요한 작업 맥락을 프롬프트로 넘긴다.
+- Retry once. If it fails again, continue without that result, and write in the final report that it is missing. Do not delete conflicting data. Keep it with its sources.
+- But do not retry failures that give the same result on every retry, such as an exhausted usage limit, expired authentication, or denied permission. A retry only uses up the remaining limit. Open the partial outputs yourself and check how far the work actually got. Record the missing content in a file, then report to the user. For a usage limit, also tell the user when the limit resets.
+- When the orchestrator fills a gap that a stopped agent left, put in only facts that you checked yourself. Do not guess and fill in the agent's judgments (for example, which material it excluded and why). Filling them in by guess is the same as forging the records used for later verification.
+- In a workflow, a failed or skipped `agent()` returns `null`, and `parallel()` does not throw failures as exceptions. Apply `.filter(Boolean)` to the result array, and report the number of missing items with `log()`.
+- If a persistent agent does not respond, check its status with `SendMessage` and instruct it again. If that also fails, start the same user-defined type under a new name, and pass the needed work context in the prompt.
 
-> 오류 유형별 대응 방법은 `references/orchestrator-template.md`에서 해당 실행 모드 템플릿의 「오류 처리」를 확인한다.
+> For how to respond to each error type, see "Error handling" in the template for that execution mode in `references/orchestrator-template.md`.
 
-#### 5-3. 작업 규모
+#### 5-3. Work Scale
 
-| 작업 규모 | 지속형 에이전트 수 | 워크플로의 `Agent` 호출 규모 |
+| Work scale | Number of persistent agents | `Agent` call scale in a workflow |
 | --- | --- | --- |
-| 소규모: 작업 10개 미만 | 2~3명 | 2~5건 |
-| 중규모: 작업 10~20개 | 3~5명 | 약 10건. 동시 실행 상한을 넘으면 자동 대기 |
-| 대규모: 작업 20개 초과 | 감독자 + 작업자 3~5명 | 수십~수백 건. 전체 상한 1,000건 |
+| Small: fewer than 10 tasks | 2-3 | 2-5 calls |
+| Medium: 10-20 tasks | 3-5 | About 10 calls. Calls over the concurrency limit wait automatically |
+| Large: more than 20 tasks | Supervisor + 3-5 workers | Dozens to hundreds of calls. Total limit 1,000 calls |
 
-- 에이전트가 많아질수록 관리 비용도 늘어난다. 기본 규모를 작게 유지한다.
-- 사용자가 `+500k`처럼 토큰 예산을 지정하면 워크플로 스크립트에서 `budget.remaining()`을 확인해 실행 규모를 조절한다.
+- The more agents there are, the higher the management cost. Keep the default scale small.
+- If the user sets a token budget such as `+500k`, check `budget.remaining()` in the workflow script and adjust the run scale.
 
-#### 5-4. `CLAUDE.md`에 하네스 연결 정보 기록
+#### 5-4. Record the Harness Link in `CLAUDE.md`
 
-구성을 마치면 프로젝트의 `CLAUDE.md`에 하네스가 있다는 사실과 호출 조건을 기록한다. `CLAUDE.md`는 새 세션마다 읽히므로 자세한 실행 규칙을 반복해서 넣지 않는다.
+When the setup is complete, record in the project's `CLAUDE.md` that the harness exists and what its trigger conditions are. `CLAUDE.md` is read in every new session, so do not repeat detailed execution rules there.
 
 ````markdown
-## 하네스: {도메인명}
+## Harness: {domain name}
 
-**목표:** {하네스의 핵심 목표 한 줄}
+**Goal:** {one-line core goal of the harness}
 
-**호출 조건:** {도메인} 관련 작업을 요청받으면 `{orchestrator-skill-name}` 스킬을 사용한다. 단순 질문에는 직접 답해도 된다.
+**Trigger conditions:** When asked for {domain}-related work, use the `{orchestrator-skill-name}` skill. You can answer simple questions directly.
 
-**변경 이력:**
-| 날짜 | 변경 내용 | 대상 | 사유 |
+**Change history:**
+| Date | Change | Target | Reason |
 | --- | --- | --- | --- |
-| {YYYY-MM-DD} | Harness v2로 처음 구성 | 전체 | - |
+| {YYYY-MM-DD} | Initial setup with Harness v2 | All | - |
 ````
 
-에이전트·스킬 목록, 디렉터리 구조, 자세한 실행 규칙은 넣지 않는다. 이 정보는 오케스트레이터 스킬과 `.claude/agents/`, `.claude/skills/`에서 관리한다. `CLAUDE.md`에는 호출 조건과 변경 이력만 둔다.
+Do not put agent and skill lists, the directory structure, or detailed execution rules there. The orchestrator skill, `.claude/agents/`, and `.claude/skills/` manage that information. Keep only the trigger conditions and the change history in `CLAUDE.md`.
 
-#### 5-5. 후속 요청 처리
+#### 5-5. Handle Follow-up Requests
 
-오케스트레이터는 처음 실행할 때뿐 아니라 결과를 다시 고칠 때도 작동해야 한다.
+The orchestrator must work not only on the first run but also when the user asks to fix the results again.
 
-1. `description`에 `다시 실행`, `재실행`, `업데이트`, `수정`, `보완`, `{도메인}의 {부분 작업}만 다시`, `이전 결과를 바탕으로`, `결과 개선` 같은 표현을 넣는다.
-2. 오케스트레이터의 0단계에서 기존 작업 맥락을 확인한다.
-   - `_workspace/`가 있고 일부만 고쳐 달라는 요청이면 해당 단계나 에이전트만 다시 실행한다.
-   - `_workspace/`가 있고 새 입력을 받았으면 기존 디렉터리를 타임스탬프가 붙은 디렉터리로 옮긴 뒤 새로 실행한다.
-   - `_workspace/`가 없으면 처음부터 실행한다.
-   - 워크플로의 직전 `runId`가 있으면 `resumeFromRunId`로 재개할 수 있다. 바뀌지 않은 `agent()` 호출은 캐시 결과를 사용한다.
-3. 에이전트 정의에 재호출 방법을 적는다. 이전 결과 파일이 있으면 읽고, 사용자 피드백이 있으면 해당 부분만 고친다.
+1. Put expressions such as `run again`, `rerun`, `update`, `revise`, `supplement`, `redo only the {subtask} of {domain}`, `based on the previous results`, and `improve the results` in `description`.
+2. Check the existing work context in Phase 0 of the orchestrator.
+   - If `_workspace/` exists and the request is to fix only a part, run only that phase or agent again.
+   - If `_workspace/` exists and you received new input, move the existing directory to a directory with a timestamp, then run from the start.
+   - If `_workspace/` does not exist, run from the start.
+   - If the workflow has a previous `runId`, you can resume with `resumeFromRunId`. `agent()` calls that did not change use cached results.
+3. Write the re-call method in the agent definition. If earlier result files exist, read them. If there is user feedback, fix only that part.
 
-### 6단계: 검증과 테스트
+### Phase 6: Verification and Testing
 
-생성한 하네스를 검증한다. 자세한 방법은 `references/skill-testing-guide.md`를 따른다.
+Verify the harness you created. For the detailed method, follow `references/skill-testing-guide.md`.
 
-#### 6-1. 파일과 참조 검증
+#### 6-1. Verify Files and References
 
-- 모든 에이전트 파일이 올바른 위치에 있는지 확인한다.
-- 스킬의 YAML 프론트매터에 `name`과 `description`이 있는지 확인한다.
-- 에이전트끼리 서로 참조하는 이름이 일치하는지 확인한다.
-- `.claude/commands/`에 명령 파일을 만들지 않았는지 확인한다.
-- 산출물에 v1 방식인 `TeamCreate`, `TeamDelete`, `team_name`, 실험 기능 플래그가 남지 않았는지 확인한다.
+- Check that every agent file is in the correct location.
+- Check that each skill's YAML front matter has `name` and `description`.
+- Check that the names the agents use to refer to each other match.
+- Check that you did not create command files in `.claude/commands/`.
+- Check that the outputs contain no v1-style `TeamCreate`, `TeamDelete`, `team_name`, or experimental feature flags.
 
-#### 6-2. 실행 모드별 검증
+#### 6-2. Verify by Execution Mode
 
-- **워크플로 조율**: `meta`가 값만 담은 리터럴인지, `Date.now()`와 `Math.random()`을 쓰지 않았는지, 전체 결과를 기다려야 할 때만 `parallel()`을 썼는지, `.filter(Boolean)`이 빠지지 않았는지, `phase()` 제목이 `meta.phases`와 일치하는지 확인한다.
-- **지속형 에이전트 협업**: `SendMessage`의 발신·수신 경로, 작업 의존 관계, 에이전트 수를 확인한다.
-- **서브에이전트 위임**: 각 에이전트의 입력과 출력이 이어지는지, 병렬 호출을 메시지 한 번에 묶었는지, 결과를 빠짐없이 모으는지 확인한다.
-- **혼합 모드**: 각 단계에 실행 모드를 적었는지, 단계가 바뀔 때 데이터가 끊기지 않는지 확인한다.
+- **Workflow orchestration**: Check that `meta` is a literal that holds only values, that `Date.now()` and `Math.random()` are not used, that `parallel()` is used only when you must wait for all results, that `.filter(Boolean)` is not missing, and that the `phase()` titles match `meta.phases`.
+- **Persistent agent collaboration**: Check the send and receive paths of `SendMessage`, the task dependencies, and the number of agents.
+- **Sub-agent delegation**: Check that each agent's input and output connect, that parallel calls are grouped in one message, and that all results are collected.
+- **Mixed mode**: Check that each phase states its execution mode, and that data does not break when the phase changes.
 
-#### 6-3. 스킬 실행 테스트
+#### 6-3. Test Skill Execution
 
-1. 스킬마다 실제 사용자가 입력할 법한 구체적인 테스트 요청을 2~3개 만든다.
-2. 스킬 적용 실행(With-skill)과 기준 실행(Baseline)을 병렬로 수행해 스킬이 결과를 얼마나 개선하는지 비교한다. 반복해야 하면 A/B 비교 자체를 워크플로로 만들 수 있다.
-3. 사용자가 직접 검토하는 정성 평가와 검증 조건(assertion)을 사용하는 정량 평가를 함께 쓴다. 객관적인 조건을 만들 수 없으면 사용자 판단을 따른다.
-4. 문제가 나오면 특정 예시만 막는 규칙을 넣지 말고 여러 상황에 적용할 수 있는 원리로 고친다. 다시 테스트하고, 더 고쳐도 얻는 효과가 거의 없을 때까지 반복한다.
-5. 여러 에이전트가 같은 코드를 반복해서 만들면 `scripts/`에 넣는다.
+1. For each skill, create 2-3 specific test requests that a real user would likely type.
+2. Run a with-skill run and a baseline run in parallel, and compare how much the skill improves the result. If you must repeat this, you can make the A/B comparison itself a workflow.
+3. Use both qualitative evaluation, where the user reviews directly, and quantitative evaluation with assertions. If you cannot make objective conditions, follow the user's judgment.
+4. If a problem appears, do not add a rule that only blocks that specific example. Fix it with a principle that applies to many situations. Test again, and repeat until more fixes give almost no gain.
+5. If several agents repeatedly create the same code, put it in `scripts/`.
 
-#### 6-4. 호출 조건 검증
+#### 6-4. Verify the Trigger Conditions
 
-1. 스킬을 불러와야 하는 요청을 서로 다른 말투와 명시 수준으로 10개 만든다.
-2. 표현은 비슷하지만 다른 스킬이나 도구를 써야 하는 경계 사례도 10개 만든다.
+1. Create 10 requests that must load the skill, with different tones and levels of explicitness.
+2. Also create 10 boundary cases that sound similar but must use a different skill or tool.
 
-명백히 무관한 요청은 경계를 검증하지 못한다. 예를 들어 이미지 생성 스킬을 시험할 때 `피보나치 함수 작성`보다 `이 엑셀 파일의 차트를 PNG로 추출해 줘`가 더 좋은 경계 사례다. 결과는 이미지지만 실제로는 스프레드시트 도구가 더 알맞기 때문이다. 기존 스킬과 호출 조건이 겹치는지도 확인한다.
+Clearly unrelated requests do not test the boundary. For example, when you test an image generation skill, `extract the charts in this Excel file as PNG` is a better boundary case than `write a Fibonacci function`. The result is an image, but a spreadsheet tool actually fits better. Also check whether the trigger conditions overlap with existing skills.
 
-#### 6-5. 모의 실행
+#### 6-5. Dry Run
 
-- 오케스트레이터의 단계 순서가 논리적인지 확인한다.
-- 데이터 전달 경로가 중간에 끊기지 않는지 확인한다.
-- 모든 에이전트의 입력이 앞 단계의 출력과 맞는지 확인한다.
-- 오류가 났을 때 대체 절차를 실제로 실행할 수 있는지 확인한다.
+- Check that the phase order of the orchestrator is logical.
+- Check that the data handoff path does not break in the middle.
+- Check that the input of every agent matches the output of the previous step.
+- Check that the fallback procedure can actually run when an error occurs.
 
-#### 6-6. 테스트 시나리오 기록
+#### 6-6. Record Test Scenarios
 
-오케스트레이터 스킬에 `## 테스트 시나리오`를 만들고 정상 흐름 한 가지와 오류 흐름 한 가지 이상을 적는다.
+Create a `## Test scenarios` section in the orchestrator skill, and write one normal flow and one or more error flows.
 
-### 7단계: 운영·유지 보수와 개선
+### Phase 7: Operations, Maintenance, and Improvement
 
-하네스는 한 번 만들고 끝나는 산출물이 아니다.
+A harness is not an output that you make once and finish.
 
-실행 결과를 회고하고 피드백을 반영하는 작업은 `harness:evolve` 스킬이 맡는다. 사용자가 `하네스 회고`, `하네스 진화`, `피드백 반영해줘`라고 요청하면 `harness:evolve`를 사용한다. 이 스킬은 처음 구성과 현재 상태의 차이를 분석하고, 여러 상황에 적용할 수 있도록 피드백을 정리해 에이전트·스킬·오케스트레이터에 반영한다. `CLAUDE.md` 변경 이력도 갱신한다.
+The `harness:evolve` skill does the work of reviewing run results and applying feedback. When the user asks for a `harness retrospective`, to `evolve the harness`, or to `apply this feedback`, use `harness:evolve`. That skill analyzes the difference between the initial setup and the current state, generalizes the feedback so that it applies to many situations, and applies it to the agents, skills, and orchestrator. It also updates the `CLAUDE.md` change history.
 
-이 `harness` 스킬은 기존 하네스를 운영하고 유지 보수하는 다음 절차를 직접 처리한다.
+This `harness` skill handles the following procedure to operate and maintain an existing harness directly.
 
-1. **현재 상태 점검**: `.claude/agents/`, `.claude/skills/`, 오케스트레이터 구성을 비교해 불일치 목록을 만들고 사용자에게 알린다.
-2. **조금씩 추가·수정**: 한 번에 한 항목만 바꾸고 곧바로 다음 검증을 실행한다.
-3. **변경 이력 기록**: `CLAUDE.md`에 날짜, 변경 내용, 대상, 사유를 적는다.
-4. **변경 검증**: 파일 구조를 확인한다. 호출 조건에 영향을 주면 호출 테스트도 한다. 변경 범위가 크면 실행 테스트와 모의 실행까지 한 뒤 `CLAUDE.md`와 실제 파일이 일치하는지 마지막으로 확인한다.
+1. **Audit the current state**: Compare `.claude/agents/`, `.claude/skills/`, and the orchestrator setup, make a list of mismatches, and tell the user.
+2. **Add and change in small steps**: Change only one item at a time, and run the next verification immediately.
+3. **Record the change history**: Write the date, change, target, and reason in `CLAUDE.md`.
+4. **Verify the change**: Check the file structure. If the change affects trigger conditions, also run trigger tests. If the change is large, also run execution tests and a dry run, then finally check that `CLAUDE.md` and the actual files match.
 
-다음 상황에서는 `harness:evolve`로 개선하자고 제안한다.
+In the following situations, propose an improvement with `harness:evolve`.
 
-- 같은 종류의 피드백이 두 번 이상 나왔다.
-- 에이전트가 같은 원인으로 반복해서 실패한다.
-- 사용자가 오케스트레이터를 거치지 않고 같은 작업을 계속 수동으로 처리한다.
+- The same kind of feedback came up two or more times.
+- An agent fails repeatedly for the same cause.
+- The user keeps doing the same work by hand without the orchestrator.
 
-## 산출물 점검표
+## Output Checklist
 
-- [ ] `프로젝트/.claude/agents/`에 재사용할 모든 사용자 정의 유형의 파일을 만들었다. 단발 작업에 기본 제공 유형을 그대로 쓰는 경우는 제외했다.
-- [ ] `프로젝트/.claude/skills/`에 필요한 `SKILL.md`와 참조 문서를 만들었다.
-- [ ] 오케스트레이터 스킬 한 개에 데이터 전달 방법, 오류 처리, 테스트 시나리오를 넣었다.
-- [ ] 워크플로 조율, 지속형 에이전트, 서브에이전트 가운데 사용할 실행 모드를 적었다. 혼합 모드라면 단계마다 표시했다.
-- [ ] 에이전트별 `model:`을 복잡도, 작업 기간, 자율성, 응답 속도에 따라 골랐고 이유를 주석으로 남겼다. 모든 에이전트에 같은 고성능 모델을 일괄 지정하지 않았다.
-- [ ] 산출물에 `TeamCreate`, `TeamDelete`, 실험 기능 플래그 같은 v1 방식이 남지 않았다.
-- [ ] 워크플로 스크립트에 `.filter(Boolean)`을 넣고 `meta`에는 리터럴만 썼다. 꼭 필요할 때만 `parallel()`로 전체 결과를 기다린다.
-- [ ] `.claude/commands/`에 파일을 만들지 않았다.
-- [ ] 새 에이전트·스킬을 만들기 전에 기존 것과 역할이 겹치는지 확인했다. 도메인을 의도적으로 특화한 경우가 아니면 겹치는 것은 기존 것을 쓰거나 확장했고, 이름이나 역할이 충돌하지 않는다.
-- [ ] 에이전트 정의, 스킬, 오케스트레이터, `CLAUDE.md` 기록을 사용자가 대화에 쓰는 언어로 작성했다. 사용자가 따로 정한 언어나 기존 하네스 파일의 언어가 있으면 그 언어를 따랐다.
-- [ ] 스킬 `description`에 해야 할 일과 호출 조건을 구체적으로 적고 후속 요청 표현도 넣었다.
-- [ ] `SKILL.md` 본문이 500줄 미만이다. 500줄 이상이면 세부 내용을 `references/`로 옮겼다.
-- [ ] 실제 요청과 비슷한 테스트 문장 2~3개로 실행했다.
-- [ ] 스킬을 불러와야 하는 요청과 불러오면 안 되는 경계 사례로 호출 조건을 검증했다.
-- [ ] `CLAUDE.md`에 호출 조건과 변경 이력만 기록했다.
-- [ ] 오케스트레이터의 0단계에서 처음 실행, 후속 실행, 일부 재실행을 구분한다. 워크플로는 재개 옵션도 다룬다.
+- [ ] Created files in `project/.claude/agents/` for all reusable user-defined types. Excluded one-off work that uses a built-in type as-is.
+- [ ] Created the needed `SKILL.md` files and reference documents in `project/.claude/skills/`.
+- [ ] Put the data handoff methods, error handling, and test scenarios in one orchestrator skill.
+- [ ] Stated which execution mode to use: workflow orchestration, persistent agents, or sub-agents. For a mixed mode, marked it for each phase.
+- [ ] Picked each agent's `model:` by complexity, duration, autonomy, and response speed, and left the reason as a comment. Did not set the same high-performance model for all agents at once.
+- [ ] The outputs contain no v1 style such as `TeamCreate`, `TeamDelete`, or experimental feature flags.
+- [ ] Put `.filter(Boolean)` in workflow scripts and used only literals in `meta`. Wait for all results with `parallel()` only when it is really needed.
+- [ ] Did not create files in `.claude/commands/`.
+- [ ] Checked whether the roles overlap with existing ones before creating new agents and skills. Unless one was deliberately domain-specialized, used or extended the existing one for overlaps, and no names or roles conflict.
+- [ ] Wrote the agent definitions, skills, orchestrator, and `CLAUDE.md` records in the language the user uses in the conversation. If the user set a language or the existing harness files use a language, followed that language.
+- [ ] Wrote specifically in each skill `description` what to do and the trigger conditions, and included follow-up request expressions.
+- [ ] The `SKILL.md` body is under 500 lines. If it was 500 lines or more, moved details to `references/`.
+- [ ] Ran with 2-3 test prompts that resemble real requests.
+- [ ] Verified the trigger conditions with requests that must load the skill and boundary cases that must not.
+- [ ] Recorded only the trigger conditions and the change history in `CLAUDE.md`.
+- [ ] Phase 0 of the orchestrator separates the first run, a follow-up run, and a partial rerun. For workflows, it also covers the resume option.
 
-## 참고 문서
+## Reference Documents
 
-- **실행 모드 상세**: `references/execution-modes.md`
-- **모델 선택 가이드**: `references/model-selection-guide.md`
-- **팀 구성 방식과 에이전트 정의**: `references/team-patterns.md`
-- **실전 팀 구성 예시**: `references/team-examples.md`
-- **워크플로 스크립트 예시와 주의 사항**: `references/workflow-recipes.md`
-- **오케스트레이터 템플릿**: `references/orchestrator-template.md`
-- **스킬 작성 가이드**: `references/skill-writing-guide.md`
-- **스킬 테스트 가이드**: `references/skill-testing-guide.md`
-- **QA 에이전트 가이드**: `references/qa-agent-guide.md`
+- **Execution modes in detail**: `references/execution-modes.md`
+- **Model selection guide**: `references/model-selection-guide.md`
+- **Team structures and agent definitions**: `references/team-patterns.md`
+- **Practical team examples**: `references/team-examples.md`
+- **Workflow script examples and cautions**: `references/workflow-recipes.md`
+- **Orchestrator template**: `references/orchestrator-template.md`
+- **Skill writing guide**: `references/skill-writing-guide.md`
+- **Skill testing guide**: `references/skill-testing-guide.md`
+- **QA agent guide**: `references/qa-agent-guide.md`

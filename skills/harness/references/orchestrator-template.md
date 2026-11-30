@@ -1,295 +1,295 @@
-# 오케스트레이터 스킬 템플릿(v2)
+# Orchestrator Skill Template (v2)
 
-오케스트레이터는 팀 전체를 조율한다. 실행 모드에 따라 세 가지 템플릿을 제공하고, 단계별로 실행 모드를 조합하는 방법도 함께 설명한다.
+The orchestrator coordinates the whole team. This document provides three templates by execution mode, and also explains how to combine execution modes phase by phase.
 
-- **템플릿 A: 워크플로 조율** — 제어 흐름이 미리 정해진 대규모 분산 실행이나 반복 검증
-- **템플릿 B: 지속형 에이전트 협업** — 에이전트가 이전 대화 내용을 유지해야 하는 반복 피드백·협상·장기 협업
-- **템플릿 C: 서브에이전트 위임** — 독립 작업을 한 번씩 병렬로 맡기고 결과만 수집
-- **혼합 모드** — 단계마다 알맞은 실행 모드를 조합
+- **Template A: Workflow orchestration** — Large-scale distributed execution or repeated verification whose control flow is fixed in advance
+- **Template B: Persistent agent collaboration** — Iterative feedback, negotiation, and long-term collaboration where agents must keep earlier conversation context
+- **Template C: Sub-agent delegation** — Hand off independent tasks once each, in parallel, and collect only the results
+- **Mixed mode** — Combine the right execution mode for each phase
 
-모든 템플릿은 0단계에서 기존 작업 내용을 확인한다. `_workspace/` 파일 구성 규칙, 오류 처리 방법, 테스트 시나리오도 반드시 포함한다.
+Every template checks existing work in Phase 0. Always include the `_workspace/` file layout rules, error handling, and test scenarios too.
 
 ---
 
-## 템플릿 A: 워크플로 조율
+## Template A: Workflow orchestration
 
 ```markdown
 ---
 name: {domain}-orchestrator
-description: "{도메인} 워크플로를 조율한다. 사용자가 {초기 실행 키워드} 중 하나로 요청하면 사용하며, {도메인} 결과 수정, 부분 재실행, 업데이트, 보완, 다시 실행, 이전 결과 개선 같은 후속 작업에도 사용한다."
+description: "Orchestrates the {domain} workflow. Use when the user asks with any of {initial run keywords}. Also use for follow-up work such as revising {domain} results, partial re-runs, updates, additions, running again, and improving previous results."
 ---
 
-# {Domain} 오케스트레이터
+# {Domain} Orchestrator
 
-## 실행 모드: 워크플로 조율
+## Execution mode: Workflow orchestration
 
-이 스킬은 Workflow 도구로 제어 흐름이 미리 정해진 작업을 조율한다. 사용자가 이 스킬을 불러오면
-Workflow 사용에 동의한 것으로 본다. 기본 에이전트 수는 {N}명으로 제한한다. 사용자가
-"철저히", "전수", "모두"를 요청한 경우에만 에이전트 수를 늘린다.
+This skill uses the Workflow tool to orchestrate work whose control flow is fixed in advance. When the user loads this
+skill, treat it as consent to use Workflow. Limit the default agent count to {N}. Increase the agent count only when
+the user asks for "thoroughly", "exhaustive", or "all".
 
-## 에이전트 구성
+## Agent roster
 
-| 역할 | `agentType` | 스킬 | 산출물(`schema` 요약) |
+| Role | `agentType` | Skill | Output (`schema` summary) |
 |------|-----------|------|--------------------|
-| {collector} | {커스텀 또는 기본} | {skill} | {findings: [...]} |
-| {verifier}  | {커스텀 또는 기본} | {skill} | {status, reason} |
+| {collector} | {custom or built-in} | {skill} | {findings: [...]} |
+| {verifier}  | {custom or built-in} | {skill} | {status, reason} |
 
-`{커스텀 또는 기본}`에는 사용자 정의 유형의 이름이나 기본 제공 유형을 적는다.
+In `{custom or built-in}`, write the name of a custom type or a built-in type.
 
-## 작업 절차
+## Procedure
 
-### 0단계: 기존 작업 확인(후속 요청 처리)
+### Phase 0: Check existing work (handle follow-up requests)
 
-1. `_workspace/`가 있는지 확인한다.
-   - 없으면 → 처음부터 실행
-   - 있고 일부만 고쳐 달라는 요청이면 → 해당 부분만 다시 실행
-   - 있고 새 입력을 받았으면 → 기존 `_workspace/`를 `_workspace_{ts}/`로 옮기고 새로 실행
-2. 일부만 다시 실행하고 직전 실행의 `runId`가 `_workspace/run_meta.json`에 있으면 다음과 같이 처리한다.
-   - 스크립트에서 해당 단계만 수정한 뒤 `resumeFromRunId`로 재개한다. 내용이 바뀌지 않은 `agent()` 호출은
-     캐시 결과를 즉시 반환하므로 실행 비용이 적다.
-3. 새로 실행하면 새 `runId`를 받아 `_workspace/run_meta.json`에 기록한다.
+1. Check whether `_workspace/` exists.
+   - If not → run from the start
+   - If it exists and the request is to fix only part → re-run only that part
+   - If it exists and you received new input → move the existing `_workspace/` to `_workspace_{ts}/` and run fresh
+2. For a partial re-run, if the previous run's `runId` is in `_workspace/run_meta.json`, do the following.
+   - Edit only the affected phase in the script, then resume with `resumeFromRunId`. `agent()` calls whose content did not change
+     return cached results immediately, so the run costs little.
+3. For a fresh run, get a new `runId` and record it in `_workspace/run_meta.json`.
 
-### 1단계: 작업 목록 확정(메인 에이전트가 직접 수행)
+### Phase 1: Fix the task list (the main agent does this directly)
 
-워크플로를 시작하기 전에 {파일 목록 / 조사 축 / 검토 대상}을 간단히 살펴본 뒤 배열로 정리한다.
-정리한 목록은 `args`로 스크립트에 전달한다.
+Before you start the workflow, briefly look over {the file list / research axes / review targets} and arrange them into an array.
+Pass the list to the script as `args`.
 
-### 2단계: 워크플로 실행
+### Phase 2: Run the workflow
 
-Workflow 도구에 다음 스크립트를 전달한다. 자세한 예시는 harness 스킬의 `workflow-recipes.md`에서 확인한다.
+Pass the following script to the Workflow tool. For detailed examples, see `workflow-recipes.md` in the harness skill.
 
-- `meta`: `name`은 '{domain}-run', `phases`는 [{수집}, {검증}, {종합}]
-- 수집: pipeline(args.items, item => agent(..., {schema: COLLECT}))
-- 검증: 찾은 항목마다 적대적 검증 → .filter(Boolean) → 검증을 통과한 항목만 다음 단계로 전달
-- 종합: 구조화된 결과를 return
+- `meta`: `name` is '{domain}-run', `phases` is [{collect}, {verify}, {synthesize}]
+- Collect: pipeline(args.items, item => agent(..., {schema: COLLECT}))
+- Verify: adversarial verification for each finding → .filter(Boolean) → pass only items that passed verification to the next phase
+- Synthesize: return the structured result
 
-호출한 뒤 완료 알림을 기다린다. 알림을 받기 전에 결과를 미리 단정하지 않는다.
+After the call, wait for the completion notification. Do not assume the result before you receive the notification.
 
-### 3단계: 결과 정리 및 보고
+### Phase 3: Organize and report results
 
-1. 워크플로가 반환한 값을 받는다.
-2. 제외되거나 누락된 항목이 있으면 보고서에 반드시 밝힌다.
-3. 최종 산출물을 `{output-path}/{filename}`에 만든다.
-4. 중간 산출물과 `run_meta.json`은 `_workspace/`에 남긴다.
+1. Receive the value the workflow returned.
+2. If any items were excluded or missing, always state this in the report.
+3. Create the final output at `{output-path}/{filename}`.
+4. Leave the intermediate outputs and `run_meta.json` in `_workspace/`.
 
-## 오류 처리
+## Error handling
 
-| 상황 | 대응 방법 |
+| Situation | Response |
 |------|------|
-| 개별 `agent()` 실패(`null` 반환) | `.filter(Boolean)`으로 제외하고 제외한 항목 수를 `log()`로 기록한다. 보고서에도 누락된 항목을 밝힌다. |
-| 워크플로 전체 실패 | `journal`에서 실제 반환값을 확인한 뒤 실패한 단계만 수정하고 `resumeFromRunId`로 재개한다. |
-| 다시 시도해도 소용없는 실패(사용량 한도 소진, 인증 만료, 권한 거부) | 원인이 풀리기 전에는 다시 시도하거나 재개하지 않는다. 남은 한도만 쓰기 때문이다. `journal`과 부분 산출물을 직접 열어 실제로 어디까지 진행됐는지 확인하고, 누락 내용을 `_workspace/`에 파일로 기록한 뒤 사용자에게 보고한다. 사용량 한도라면 풀리는 시각도 함께 알린다. 원인이 풀린 뒤에는 `resumeFromRunId`로 이어서 실행할 수 있다. 메인 에이전트는 직접 확인한 사실만 대신 반영하고, 에이전트의 판단(예: 어떤 자료를 왜 제외했는지)은 추측해 채우지 않는다. |
-| 결과가 비어 있는 경우 | 성공으로 잘못 판단하지 않는다. `journal`에서 각 에이전트의 실제 반환값을 확인한다. |
-| 서로 충돌하는 데이터 | 삭제하지 않고 출처와 함께 적는다. |
+| A single `agent()` fails (returns `null`) | Exclude it with `.filter(Boolean)` and record the number of excluded items with `log()`. Also state the missing items in the report. |
+| The whole workflow fails | Check the actual return values in the `journal`, fix only the failed phase, and resume with `resumeFromRunId`. |
+| A failure that retrying cannot fix (usage limit exhausted, expired authentication, permission denied) | Do not retry or resume until the cause clears, because that only uses up the remaining limit. Open the `journal` and the partial outputs yourself to confirm how far the work actually got, record what is missing in a file in `_workspace/`, and report to the user. For a usage limit, also tell the user when it resets. After the cause clears, you can continue with `resumeFromRunId`. The main agent fills in only facts it has confirmed directly. It does not guess an agent's judgment (e.g. which material it excluded and why). |
+| Empty result | Do not mistake it for success. Check each agent's actual return value in the `journal`. |
+| Conflicting data | Do not delete it. Write it down with its source. |
 
-## 테스트 시나리오
+## Test scenarios
 
-### 정상 흐름
-1. 사용자가 {입력}을 제공하면 사전 확인으로 항목 {M}건을 확정한다.
-2. 워크플로에서 항목 {M}건을 수집하고, 그중 {K}건이 검증을 통과하면 결과를 정리한다.
-3. 예상 결과: `{output-path}/{filename}`이 생성되고 `run_meta.json`에 실행 정보가 기록된다.
+### Normal flow
+1. The user provides {input}, and the pre-check fixes {M} items.
+2. The workflow collects {M} items, {K} of them pass verification, and the results are organized.
+3. Expected result: `{output-path}/{filename}` is created and the run information is recorded in `run_meta.json`.
 
-### 오류 흐름
-1. 수집 단계에서 항목 두 건이 `null`을 반환한다.
-2. `.filter(Boolean)`으로 해당 항목을 제외하고 `log()`로 "2건 제외"를 알린다.
-3. 최종 보고서에 "{항목명} 2건 수집 실패"라고 적는다.
+### Error flow
+1. Two items return `null` in the collect phase.
+2. `.filter(Boolean)` excludes those items, and `log()` reports "2 excluded".
+3. The final report says "{item name}: 2 failed to collect".
 ```
 
 ---
 
-## 템플릿 B: 지속형 에이전트 협업
+## Template B: Persistent agent collaboration
 
 ```markdown
 ---
 name: {domain}-orchestrator
-description: "{도메인} 에이전트의 협업을 조율한다. 사용자가 {초기 실행 키워드} 중 하나로 요청하면 사용하며, 수정, 부분 재실행, 업데이트, 보완, 다시 실행, 이전 결과 개선 같은 후속 작업에도 사용한다."
+description: "Coordinates collaboration among {domain} agents. Use when the user asks with any of {initial run keywords}. Also use for follow-up work such as revisions, partial re-runs, updates, additions, running again, and improving previous results."
 ---
 
-# {Domain} 오케스트레이터
+# {Domain} Orchestrator
 
-## 실행 모드: 지속형 에이전트 협업
+## Execution mode: Persistent agent collaboration
 
-v1처럼 명시적인 팀 객체를 만들지 않는다. 세션에서 이름을 붙여 실행한 에이전트는 자동으로
-구성되는 하나의 협업 그룹에 속한다. TeamCreate와 TeamDelete는 v1에서만 쓰던 도구다.
+Do not create an explicit team object as in v1. Agents that you run with a name in a session belong to one
+collaboration group that forms automatically. TeamCreate and TeamDelete were tools used only in v1.
 
-## 에이전트 구성
+## Agent roster
 
-| 이름 | `subagent_type` | 역할 | 스킬 | 산출물 |
+| Name | `subagent_type` | Role | Skill | Output |
 |------|--------------|------|------|------|
-| {teammate-1} | {커스텀 또는 빌트인} | {역할} | {skill} | {output-file} |
-| {teammate-2} | {커스텀 또는 빌트인} | {역할} | {skill} | {output-file} |
+| {teammate-1} | {custom or built-in} | {role} | {skill} | {output-file} |
+| {teammate-2} | {custom or built-in} | {role} | {skill} | {output-file} |
 
-`{커스텀 또는 빌트인}`에는 사용자 정의 유형의 이름이나 기본 제공 유형을 적는다.
+In `{custom or built-in}`, write the name of a custom type or a built-in type.
 
-## 작업 절차
+## Procedure
 
-### 0단계: 기존 작업 확인
-템플릿 A와 마찬가지로 `_workspace/`가 있는지 확인해 처음 실행할지, 일부만 다시 실행할지,
-새로 실행할지 결정한다. 일부만 다시 실행한다면 이전 산출물 경로를 에이전트 프롬프트에 넣어
-기존 결과를 읽고 반영하게 한다.
+### Phase 0: Check existing work
+As in Template A, check whether `_workspace/` exists and decide whether to run for the first time, re-run only part,
+or run fresh. For a partial re-run, put the paths of the previous outputs in the agent prompts so that
+the agents read and build on the existing results.
 
-### 1단계: 준비
-1. 사용자 입력을 분석해 {무엇을 파악하는지}를 확인한다.
-2. `_workspace/`를 만들고 입력을 `_workspace/00_input/`에 저장한다.
+### Phase 1: Prepare
+1. Analyze the user input to identify {what to identify}.
+2. Create `_workspace/` and save the input to `_workspace/00_input/`.
 
-### 2단계: 에이전트 실행 및 작업 등록
+### Phase 2: Run agents and register tasks
 
-1. 한 메시지에서 에이전트를 병렬로 실행한다. `name`은 필수이며 SendMessage에서 대상을 지정할 때 쓴다.
-   - Agent(name: "{teammate-1}", subagent_type: "{type}", prompt: "{역할 + 작업 지시 + 산출 경로}")
+1. Run the agents in parallel in one message. `name` is required. SendMessage uses it to address the recipient.
+   - Agent(name: "{teammate-1}", subagent_type: "{type}", prompt: "{role + task instructions + output path}")
    - Agent(name: "{teammate-2}", subagent_type: "{type}", prompt: "...")
-2. 공유 작업 목록을 등록한다.
-   - TaskCreate({title: "{작업1}", assignee: "{teammate-1}"})
-   - TaskCreate({title: "{작업3}", depends_on: [작업1]})
-   > 팀원 한 명이 맡는 작업은 3~6개가 적절하다. 작업 간 의존 관계는 `depends_on`으로 명시한다.
+2. Register the shared task list.
+   - TaskCreate({title: "{task1}", assignee: "{teammate-1}"})
+   - TaskCreate({title: "{task3}", depends_on: [task1]})
+   > Three to six tasks per teammate is about right. State dependencies between tasks with `depends_on`.
 
-### 3단계: 협업 조율
+### Phase 3: Coordinate collaboration
 
-- 팀원의 작업 완료·대기 알림을 받으면서 진행한다. 전체 진행 상황은 TaskList로 확인한다.
-- SendMessage({to: "{teammate-2}"}, "{teammate-1}의 _workspace/01_... 초안을
-  검토하고 고칠 부분을 알려라")로 검토를 요청한다. 답변은 {teammate-1}에게 전달해 수정하게 한다.
-  에이전트가 이전 대화 내용을 유지하므로 "아까 그 초안의 2절만"처럼 범위를 좁혀 지시할 수 있다.
-- 찾은 내용을 팀원끼리 논의해야 하면 리더가 메시지를 중계한다. 산출물은 항상 파일로 남긴다.
+- Proceed as you receive teammates' task-complete and idle notifications. Check overall progress with TaskList.
+- Request a review with SendMessage({to: "{teammate-2}"}, "Review {teammate-1}'s draft at _workspace/01_... and
+  tell me what to fix"). Pass the reply to {teammate-1} so that it makes the fixes.
+  Agents keep earlier conversation context, so you can narrow the scope of an instruction, such as "only section 2 of that draft from earlier."
+- If teammates need to discuss findings with each other, the leader relays the messages. Always leave outputs as files.
 
-**산출물 저장 위치:**
+**Output locations:**
 
-| 팀원 | 출력 경로 |
+| Teammate | Output path |
 |------|----------|
 | {teammate-1} | `_workspace/{phase}_{teammate-1}_{artifact}.md` |
 | {teammate-2} | `_workspace/{phase}_{teammate-2}_{artifact}.md` |
 
-### 4단계: 산출물 동결
+### Phase 4: Freeze outputs
 
-이름 있는 에이전트는 완료를 보고한 뒤에도 메시지를 받는다. 다른 팀원의 뒤늦은 질문에 답하다가 이미 넘긴 산출물을 고치면, 다음 단계는 바뀌기 전 내용을 읽고 작업하게 된다. 팀원끼리 교차 확인하는 메시지는 오류를 잡아낼 수 있으므로 막지 않는다. 대신 다음 단계가 읽을 파일이 도중에 바뀌지 않도록 단계를 넘길 때마다 산출물을 동결한다.
+Named agents still receive messages after they report completion. If one edits an output it already handed off while answering a late question from another teammate, the next phase works from the content as it was before the change. Do not block cross-check messages between teammates, because they can catch errors. Instead, freeze the outputs each time you move to the next phase, so that the files the next phase reads do not change midway.
 
-1. TaskList와 완료 알림으로 직전 단계를 맡은 모든 팀원이 완료를 보고했는지 확인한다.
-2. 해당 팀원에게 SendMessage로 동결을 알린다. 예: "{단계} 산출물을 동결한다. 이후 고칠 내용이 생기면 기존 파일을 고치지 말고 `{phase}_{teammate}_{artifact}_v2.md`처럼 새 버전 파일로 쓴 뒤 리더에게 알려라."
-3. 산출물 해시를 기록한다. 예: `shasum _workspace/{phase}_* > _workspace/freeze_{phase}.sha` (`md5sum`을 써도 된다)
-4. 다음 단계를 맡은 에이전트의 프롬프트에 산출물 경로와 해시 파일 경로를 함께 넘긴다.
+1. Use TaskList and completion notifications to confirm that every teammate on the previous phase reported completion.
+2. Tell those teammates about the freeze with SendMessage. Example: "The {phase} outputs are now frozen. If you need to fix anything after this, do not edit the existing file. Write a new version file such as `{phase}_{teammate}_{artifact}_v2.md` and tell the leader."
+3. Record the output hashes. Example: `shasum _workspace/{phase}_* > _workspace/freeze_{phase}.sha` (`md5sum` also works)
+4. Pass the output paths and the hash file path together in the prompt of the agent that handles the next phase.
 
-협업 단계가 여러 개면 단계 경계마다 같은 절차를 밟는다.
+If there are several collaboration phases, follow the same procedure at every phase boundary.
 
-### 5단계: 통합
-1. TaskList로 모든 작업이 끝났는지 확인한다.
-2. Read로 각 산출물을 읽고 {통합/검증 로직}을 적용한다.
-3. 최종 산출물을 만들기 직전에 `shasum -c _workspace/freeze_{phase}.sha`처럼 해시를 다시 계산해 동결한 산출물이 바뀌지 않았는지 확인한다. 해시가 다르거나 새 버전 파일이 생겼으면 무엇이 바뀌었는지 확인하고, 바뀌기 전 내용을 읽은 단계를 다시 실행할지 정한다.
-4. 최종 산출물을 `{output-path}/{filename}`에 만든다.
+### Phase 5: Integrate
+1. Confirm with TaskList that all tasks are done.
+2. Read each output with Read and apply {integration/verification logic}.
+3. Just before you create the final output, recompute the hashes, e.g. `shasum -c _workspace/freeze_{phase}.sha`, to confirm that the frozen outputs did not change. If a hash differs or a new version file appeared, check what changed and decide whether to re-run the phases that read the old content.
+4. Create the final output at `{output-path}/{filename}`.
 
-### 6단계: 마무리
-1. 나중에 검증하고 작업 과정을 확인할 수 있도록 `_workspace/`를 남긴다.
-2. 사용자에게 결과를 요약해 보고한다.
-   팀을 해체하는 절차는 없다. 에이전트는 작업이 끝나면 자동으로 종료되며, 필요하면 TaskStop으로 중지한다.
+### Phase 6: Wrap up
+1. Leave `_workspace/` so that you can verify later and review how the work went.
+2. Report a summary of the results to the user.
+   There is no procedure to disband the team. Agents end automatically when their work is done. Stop them with TaskStop if needed.
 
-## 오류 처리
+## Error handling
 
-| 상황 | 대응 방법 |
+| Situation | Response |
 |------|------|
-| 팀원이 응답하지 않거나 중지된 경우 | SendMessage로 상태를 확인하고 다시 지시한다. 그래도 실패하면 같은 사용자 정의 유형을 새 이름으로 실행하고 필요한 작업 맥락을 프롬프트로 넘긴다. |
-| 중지 원인이 사용량 한도 소진, 인증 만료, 권한 거부인 경우 | 다시 시도해도 결과가 같으므로 다시 지시하거나 대체 에이전트를 실행하지 않는다. 부분 산출물을 직접 열어 실제로 어디까지 진행됐는지 확인하고, 누락 내용을 `_workspace/`에 파일로 기록한 뒤 사용자에게 보고한다. 사용량 한도라면 풀리는 시각도 함께 알린다. 리더는 직접 확인한 사실만 대신 반영하고, 에이전트의 판단(예: 어떤 자료를 왜 제외했는지)은 추측해 채우지 않는다. |
-| 절반이 넘는 팀원이 실패한 경우 | 사용자에게 알리고 계속 진행할지 확인한다. |
-| 제한 시간을 초과한 경우 | 지금까지 받은 결과로 진행하고, 끝내지 못한 영역을 보고서에 밝힌다. |
-| 데이터가 서로 충돌한 경우 | 삭제하지 않고 출처와 함께 나란히 적는다. |
-| 작업 상태가 늦게 반영된 경우 | TaskList로 확인한 뒤 TaskUpdate로 직접 갱신한다. |
+| A teammate does not respond or has stopped | Check its status with SendMessage and instruct it again. If that still fails, run the same custom type under a new name and pass the needed work context in the prompt. |
+| The cause of the stop is an exhausted usage limit, expired authentication, or permission denied | Retrying gives the same result, so do not instruct it again or run a replacement agent. Open the partial outputs yourself to confirm how far the work actually got, record what is missing in a file in `_workspace/`, and report to the user. For a usage limit, also tell the user when it resets. The leader fills in only facts it has confirmed directly. It does not guess an agent's judgment (e.g. which material it excluded and why). |
+| More than half of the teammates failed | Tell the user and confirm whether to continue. |
+| The time limit is exceeded | Proceed with the results received so far, and state the unfinished areas in the report. |
+| Data conflicts | Do not delete it. Write the items side by side with their sources. |
+| Task status is reflected late | Check with TaskList, then update it directly with TaskUpdate. |
 
-## 테스트 시나리오
+## Test scenarios
 
-### 정상 흐름
-1. 사용자가 {입력}을 제공하면 2단계에서 에이전트 {N}명을 실행하고 작업 {M}건을 등록한다.
-2. 3단계에서 피드백을 {K}회 주고받고, 4단계에서 산출물을 동결한 뒤 5단계에서 결과를 통합한다.
-3. 예상 결과: `{output-path}/{filename}`이 생성된다.
+### Normal flow
+1. The user provides {input}. In Phase 2, run {N} agents and register {M} tasks.
+2. In Phase 3, exchange feedback {K} times. In Phase 4, freeze the outputs, then integrate the results in Phase 5.
+3. Expected result: `{output-path}/{filename}` is created.
 
-### 오류 흐름
-1. 3단계에서 {teammate-2}가 응답하지 않는다.
-2. SendMessage로 상태를 확인하고 다시 지시한다. 그래도 실패하면 "{teammate-2}b"라는 이름으로 대체 에이전트를 실행하고 기존 산출물 경로를 전달한다.
-3. 최종 보고서에 "{teammate-2} 영역 일부 재작업"이라고 적는다.
+### Error flow
+1. In Phase 3, {teammate-2} does not respond.
+2. Check its status with SendMessage and instruct it again. If that still fails, run a replacement agent named "{teammate-2}b" and pass it the existing output paths.
+3. The final report says "Part of the {teammate-2} area was redone".
 ```
 
 ---
 
-## 템플릿 C: 서브에이전트 위임
+## Template C: Sub-agent delegation
 
 ```markdown
 ---
 name: {domain}-orchestrator
-description: "{도메인}의 독립 작업을 서브에이전트에 위임한다. 사용자가 {초기 실행 키워드} 중 하나로 요청하면 사용하며, 결과 수정, 부분 재실행, 업데이트, 보완, 다시 실행, 이전 결과 개선 같은 후속 작업에도 사용한다."
+description: "Delegates independent {domain} tasks to sub-agents. Use when the user asks with any of {initial run keywords}. Also use for follow-up work such as revising results, partial re-runs, updates, additions, running again, and improving previous results."
 ---
 
-## 실행 모드: 서브에이전트 위임
+## Execution mode: Sub-agent delegation
 
-## 작업 절차
+## Procedure
 
-### 0단계: 기존 작업 확인
-`_workspace/`가 있는지 확인해 처음 실행할지, 일부만 다시 실행할지, 새로 실행할지 결정한다.
+### Phase 0: Check existing work
+Check whether `_workspace/` exists and decide whether to run for the first time, re-run only part, or run fresh.
 
-### 1단계: 준비
-입력을 분석하고 `_workspace/`를 만든다.
+### Phase 1: Prepare
+Analyze the input and create `_workspace/`.
 
-### 2단계: 병렬 실행
-한 메시지에서 Agent 도구를 N번 동시에 호출한다. 기본적으로 백그라운드에서 실행한다.
+### Phase 2: Parallel execution
+Call the Agent tool N times at the same time in one message. It runs in the background by default.
 
-| 에이전트 | `subagent_type` | 입력 | 산출물 |
+| Agent | `subagent_type` | Input | Output |
 |---------|--------------|------|------|
-| {agent-1} | {타입} | {소스} | `_workspace/{phase}_{agent}_{artifact}.md` |
-| {agent-2} | {타입} | {소스} | `_workspace/{phase}_{agent}_{artifact}.md` |
+| {agent-1} | {type} | {source} | `_workspace/{phase}_{agent}_{artifact}.md` |
+| {agent-2} | {type} | {source} | `_workspace/{phase}_{agent}_{artifact}.md` |
 
-`{타입}`에는 사용자 정의 유형의 이름이나 기본 제공 유형을 적는다.
+In `{type}`, write the name of a custom type or a built-in type.
 
-완료 알림을 기다린다. 메인 에이전트는 이미 맡긴 검색을 다시 수행하지 않는다.
+Wait for the completion notifications. The main agent does not redo a search it already handed off.
 
-### 3단계: 통합
-1. 반환값과 파일 산출물을 모아 통합한 뒤 최종 산출물을 만든다.
+### Phase 3: Integrate
+1. Collect and integrate the return values and file outputs, then create the final output.
 
-### 4단계: 마무리
-`_workspace/`를 남기고 사용자에게 결과를 요약해 보고한다.
+### Phase 4: Wrap up
+Leave `_workspace/` and report a summary of the results to the user.
 
-## 오류 처리
-- 에이전트 한 명이 실패하면 한 번 다시 시도한다. 다시 실패하면 누락 사실을 밝히고 계속 진행한다.
-- 사용량 한도 소진, 인증 만료, 권한 거부처럼 다시 시도해도 결과가 같은 실패는 다시 시도하지 않는다. 부분 산출물을 직접 열어 실제로 어디까지 진행됐는지 확인하고, 누락 내용을 `_workspace/`에 파일로 기록한 뒤 사용자에게 보고한다. 사용량 한도라면 풀리는 시각도 함께 알린다. 메인 에이전트는 직접 확인한 사실만 대신 반영하고, 에이전트의 판단은 추측해 채우지 않는다.
-- 절반이 넘는 에이전트가 실패하면 사용자에게 알리고 계속 진행할지 확인한다.
+## Error handling
+- If one agent fails, retry once. If it fails again, state what is missing and continue.
+- Do not retry failures where retrying gives the same result, such as an exhausted usage limit, expired authentication, or permission denied. Open the partial outputs yourself to confirm how far the work actually got, record what is missing in a file in `_workspace/`, and report to the user. For a usage limit, also tell the user when it resets. The main agent fills in only facts it has confirmed directly, and does not guess an agent's judgment.
+- If more than half of the agents fail, tell the user and confirm whether to continue.
 ```
 
 ---
 
-## 단계별 실행 모드 조합(혼합 모드)
+## Combining Execution Modes by Phase (Mixed Mode)
 
-단계마다 알맞은 실행 모드를 사용한다. 각 단계 맨 위에 `**실행 모드:**`를 적는다.
+Use the right execution mode for each phase. Write `**Execution mode:**` at the top of each phase.
 
 ```markdown
-## 실행 모드: 혼합
+## Execution mode: Mixed
 
-| 단계 | 실행 모드 | 선택 이유 |
+| Phase | Execution mode | Reason |
 |------|----------|-----------|
-| 1단계(사전 확인) | 메인 에이전트가 직접 수행하거나 서브에이전트에 위임 | 작업 목록을 확정해야 한다. |
-| 2단계(대량 수집·검증) | 워크플로 조율 | 미리 정한 목록을 분산 처리하고 적대적 검증을 수행해야 한다. |
-| 3단계(합의·통합) | 지속형 에이전트 협업 | 서로 충돌하는 데이터를 논의해 합의해야 한다. |
-| 4단계(독립 검증) | 서브에이전트 위임 | 품질 검증 담당 에이전트 한 명이 독립적으로 검증하면 된다. |
+| Phase 1 (pre-check) | The main agent does it directly or delegates to a sub-agent | The task list must be fixed. |
+| Phase 2 (bulk collection and verification) | Workflow orchestration | A list fixed in advance must be processed in distributed form, with adversarial verification. |
+| Phase 3 (agreement and integration) | Persistent agent collaboration | Conflicting data must be discussed until there is agreement. |
+| Phase 4 (independent verification) | Sub-agent delegation | One quality-verification agent can verify independently. |
 ```
 
-**실행 모드 전환 규칙:**
-- 워크플로 조율 → 지속형 에이전트 협업: 워크플로가 반환한 구조화 데이터를 `_workspace/`에 저장하고, 지속형 에이전트의 프롬프트에 파일 경로를 적는다.
-- 지속형 에이전트 협업 → 워크플로 조율: 팀 산출물을 동결한 뒤(템플릿 B의 4단계) 파일 경로 목록을 `args`로 스크립트에 넣는다.
-- 실행 모드가 바뀌는 지점마다 데이터 전달 경로를 적어, 이전 단계의 결과를 찾지 못하는 일이 없게 한다.
+**Execution mode transition rules:**
+- Workflow orchestration → persistent agent collaboration: Save the structured data the workflow returned in `_workspace/`, and write the file paths in the persistent agents' prompts.
+- Persistent agent collaboration → workflow orchestration: Freeze the team outputs (Phase 4 of Template B), then put the list of file paths into the script as `args`.
+- At every point where the execution mode changes, write down the data handoff path, so that no phase fails to find the previous phase's results.
 
 ---
 
-## 모든 템플릿에 적용할 작성 원칙
+## Writing Principles for All Templates
 
-1. **문서 맨 위에 실행 모드를 밝힌다.** 혼합 모드라면 단계별 실행 모드를 표로 정리한다.
-2. **워크플로 조율 모드에서는 스크립트 구조를 자세히 적는다.** `phases`, `schema` 요약, `args`에 넣을 항목을 빠짐없이 명시한다.
-3. **지속형 에이전트 협업 모드에서는 `name`, SendMessage, TaskCreate 사용법을 자세히 적는다.** 실행할 에이전트 목록, 통신 규칙, 작업 간 의존 관계, 단계 경계의 산출물 동결 절차를 포함한다.
-4. **서브에이전트 위임 모드에서는 Agent 매개변수를 빠짐없이 적는다.** `name`을 지정하지 않는 단발 실행인지 밝히고, `subagent_type`, `prompt`, 출력 경로를 명시한다.
-5. **파일 경로를 분명히 적는다.** `_workspace/`를 기준으로 경로를 쓰고, 파일 이름은 `{phase}_{agent}_{artifact}.{ext}` 규칙을 따른다.
-6. **단계 간 의존 관계를 밝힌다.** 실행 모드가 바뀌는 지점에서는 데이터가 어떻게 넘어가는지 특히 자세히 적는다.
-7. **실제로 일어날 수 있는 오류에 대비한다.** 모든 작업이 성공한다고 가정하지 말고 상황별 처리 방법을 정한다.
-8. **테스트 시나리오를 반드시 넣는다.** 정상 시나리오 한 가지와 오류 시나리오 한 가지 이상을 작성한다.
-9. **v1에서만 쓰던 항목을 넣지 않는다.** TeamCreate, TeamDelete, `team_name`, 전체 전송, 실험 플래그를 참조했다면 잘못 작성한 것이다.
+1. **State the execution mode at the top of the document.** For mixed mode, put the execution mode of each phase in a table.
+2. **In workflow orchestration mode, describe the script structure in detail.** Specify `phases`, the `schema` summary, and the items to put in `args` without omission.
+3. **In persistent agent collaboration mode, describe how to use `name`, SendMessage, and TaskCreate in detail.** Include the list of agents to run, the communication rules, dependencies between tasks, and the output freeze procedure at phase boundaries.
+4. **In sub-agent delegation mode, write every Agent parameter.** State whether it is a one-shot run without `name`, and specify `subagent_type`, `prompt`, and the output path.
+5. **Write file paths clearly.** Write paths relative to `_workspace/`, and follow the `{phase}_{agent}_{artifact}.{ext}` rule for file names.
+6. **State the dependencies between phases.** Describe in particular detail how data passes at the points where the execution mode changes.
+7. **Prepare for errors that can actually happen.** Do not assume every task succeeds. Define how to handle each situation.
+8. **Always include test scenarios.** Write one normal scenario and at least one error scenario.
+9. **Do not include items used only in v1.** If you referenced TeamCreate, TeamDelete, `team_name`, broadcast, or the experimental flag, you wrote it wrong.
 
-## `description`에 넣을 후속 요청 표현
+## Follow-up Request Phrases to Put in `description`
 
-첫 실행뿐 아니라 결과를 고치거나 다시 실행할 때도 이 스킬이 선택되도록 다음 표현을 넣는다.
+Put the following phrases in so that this skill is selected not only on the first run but also when the user revises or re-runs the results.
 
-- 재실행, 다시 실행, 업데이트, 수정, 보완
-- "{도메인}의 {부분}만 다시"
-- "이전 결과를 바탕으로", "결과 개선"
-- 도메인에서 일상적으로 쓰는 요청 표현(예: 출시 전략 하네스라면 "런치", "홍보", "트렌딩")
+- re-run, run again, update, revise, supplement
+- "redo only the {part} of {domain}"
+- "based on the previous results", "improve the results"
+- Request phrases common in the domain (e.g. for a launch strategy harness: "launch", "promotion", "trending")
 
-후속 요청 표현이 없으면 첫 실행 뒤에는 이 하네스가 다시 선택되지 않을 수 있다.
+Without follow-up request phrases, this harness may not be selected again after the first run.

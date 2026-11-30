@@ -7,18 +7,18 @@
 </p>
 
 <p align="center">
-  <a href="https://revfactory.github.io/harness-animation/">
+  <a href="https://seangsisg.github.io/harness-animation/">
     <img src="harness_reel_en.gif" alt="Harness in 15 seconds: one request becomes an agent team" width="800">
   </a>
   <br>
-  <sub>15-second motion reel · <a href="https://revfactory.github.io/harness-animation/">Watch the full 2-minute interactive walkthrough (Korean) →</a></sub>
+  <sub>15-second motion reel · <a href="https://seangsisg.github.io/harness-animation/">Watch the full 2-minute interactive walkthrough →</a></sub>
 </p>
 
 # Harness v2 — The Team-Architecture Factory for Claude Code
 
-**English** | [한국어](README_KO.md)
+> Fork of [revfactory/harness](https://github.com/revfactory/harness), translated to English.
 
-> **Harness is a team-architecture factory for Claude Code.** One sentence — **"build a harness for this project"** · **"하네스 구성해줘"** — and the plugin turns your domain description into an agent team and the skills they use.
+> **Harness is a team-architecture factory for Claude Code.** One sentence — **"build a harness for this project"** — and the plugin turns your domain description into an agent team and the skills they use.
 
 ## What's new in v2
 
@@ -60,7 +60,7 @@ Phase 7: Maintenance — evolution via /harness:evolve
 ### Via marketplace
 
 ```shell
-/plugin marketplace add revfactory/harness
+/plugin marketplace add seanGSISG/harness
 /plugin install harness@harness-marketplace
 ```
 
@@ -76,7 +76,7 @@ No environment variables or experimental flags required.
 ## Usage
 
 ```
-하네스 구성해줘
+set up a harness
 build a harness for this project
 design an agent team for <domain>
 ```
@@ -84,7 +84,7 @@ design an agent team for <domain>
 After using a generated harness:
 
 ```
-하네스 회고해줘 / evolve the harness with this feedback
+run a harness retrospective / evolve the harness with this feedback
 ```
 
 ### Choosing an execution mode
