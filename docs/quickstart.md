@@ -6,7 +6,7 @@
 - The latest version of Claude Code (`claude --version`)
 - Network access to `github.com`
 
-> Unlike v1, **you do not need environment variables or experimental flags.** If you saw `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`, that is a v1 document.
+No environment variables or experimental flags are needed.
 
 ---
 
@@ -62,4 +62,4 @@ The orchestrator skill triggers and routes the task to the generated team patter
 ## Next steps
 
 - If the result is not good enough: `"Run a harness retrospective"` → `/harness:evolve` generalizes the feedback and applies it
-- If the project has a v1 harness: `"Audit the harness"` → it proposes a migration automatically ([migration-v1-to-v2.md](migration-v1-to-v2.md))
+- To check an existing harness for drift: `"Audit the harness"`

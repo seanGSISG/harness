@@ -9,7 +9,7 @@ This guide explains how to verify the quality of a skill made with the harness a
 1. [Testing approach overview](#1-testing-approach-overview)
 2. [How to write test prompts](#2-how-to-write-test-prompts)
 3. [Comparing the with-skill run and the baseline run](#3-comparing-the-with-skill-run-and-the-baseline-run)
-4. [Running A/B tests as a workflow (v2)](#4-running-ab-tests-as-a-workflow-v2)
+4. [Running A/B tests as a workflow](#4-running-ab-tests-as-a-workflow)
 5. [Quantitative evaluation with assertions](#5-quantitative-evaluation-with-assertions)
 6. [Using specialist agents](#6-using-specialist-agents)
 7. [Iterative improvement procedure](#7-iterative-improvement-procedure)
@@ -80,7 +80,7 @@ When a sub-agent's completion notification arrives, save `total_tokens` and `dur
 
 <a id="4-running-ab-tests-as-a-workflow-v2"></a>
 
-## 4. Running A/B Tests as a Workflow (v2)
+## 4. Running A/B Tests as a Workflow
 
 If there are three or more test cases, or you must verify over many repeated rounds, make the A/B test itself a workflow script. Use it only when the user agrees to run the tests.
 

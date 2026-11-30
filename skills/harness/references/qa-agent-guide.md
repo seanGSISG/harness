@@ -9,7 +9,7 @@ Use these guidelines when you include a QA agent in a build harness. Based on bu
 1. [Patterns of defects that QA agents miss](#1-patterns-of-defects-that-qa-agents-miss)
 2. [Integration coherence verification](#2-integration-coherence-verification)
 3. [QA agent design principles](#3-qa-agent-design-principles)
-4. [Workflow-based QA (v2)](#4-workflow-based-qa-v2)
+4. [Workflow-based QA](#4-workflow-based-qa)
 5. [Verification checklist template](#5-verification-checklist-template)
 6. [QA agent definition template](#6-qa-agent-definition-template)
 
@@ -103,7 +103,7 @@ If you run QA only after the full implementation is done, bugs accumulate and th
 
 <a id="4-workflow-based-qa-v2"></a>
 
-## 4. Workflow-Based QA (v2)
+## 4. Workflow-Based QA
 
 If you can list the boundaries to verify, you can also build the QA process as a workflow.
 

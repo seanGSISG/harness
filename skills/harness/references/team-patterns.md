@@ -1,13 +1,13 @@
 # Team Composition Patterns — Six Basic Patterns, Quality Verification, Agent Definitions
 
-This document supplements Phase 2-2 and Phase 3 of `SKILL.md`. It describes the execution mode that v2 recommends for each pattern. See `execution-modes.md` for details.
+This document supplements Phase 2-2 and Phase 3 of `SKILL.md`. It describes the recommended execution mode for each pattern. See `execution-modes.md` for details.
 
 ---
 
 ## Table of Contents
 
 1. [Six Basic Patterns](#1-six-basic-patterns)
-2. [Quality Verification Patterns (Added in v2)](#2-quality-verification-patterns-added-in-v2)
+2. [Quality Verification Patterns](#2-quality-verification-patterns)
 3. [Composite Patterns](#3-composite-patterns)
 4. [Agent Type Selection](#4-agent-type-selection)
 5. [Agent Definition Structure](#5-agent-definition-structure)
@@ -33,7 +33,7 @@ Work proceeds in a fixed order. The output of the previous agent becomes the inp
 
 **Caution:** If one stage is late, the whole job is late. Design each stage to be as independent as possible.
 
-**Execution mode recommended in v2:** If you can list the stages and items in advance, use **workflow orchestration** with `pipeline()`. Each item moves to the next stage as soon as it finishes the previous one. There is no need to wait for all items of a stage to finish, so the total run time is also shorter. If a person must review the outputs between stages, call sub-agents one after another.
+**Recommended execution mode:** If you can list the stages and items in advance, use **workflow orchestration** with `pipeline()`. Each item moves to the next stage as soon as it finishes the previous one. There is no need to wait for all items of a stage to finish, so the total run time is also shorter. If a person must review the outputs between stages, call sub-agents one after another.
 
 ### 1-2. Fan-out/Fan-in
 
@@ -51,7 +51,7 @@ Process independent tasks at the same time, then merge the results into one.
 
 **Caution:** How you merge the results decides the overall quality.
 
-**Execution mode recommended in v2:** Consider **workflow orchestration** first. Define the list of angles as an array, send it to `pipeline()`, receive the results against a `schema`, and merge them in code. Use `parallel()` only when you must collect all results before removing duplicates. In that case, the next step starts only after all parallel calls finish. For research with 2 to 4 researchers who must share findings in real time, persistent agent collaboration also fits.
+**Recommended execution mode:** Consider **workflow orchestration** first. Define the list of angles as an array, send it to `pipeline()`, receive the results against a `schema`, and merge them in code. Use `parallel()` only when you must collect all results before removing duplicates. In that case, the next step starts only after all parallel calls finish. For research with 2 to 4 researchers who must share findings in real time, persistent agent collaboration also fits.
 
 ### 1-3. Expert Pool
 
@@ -67,7 +67,7 @@ Select and call only the experts that fit the input and situation.
 
 **Caution:** If the classifier agent misclassifies the input, it cannot select the right expert.
 
-**Execution mode recommended in v2:** Use **sub-agent delegation** to call only the needed experts, once. If you must continue a follow-up conversation with the same expert, give it a `name` and switch to persistent agent collaboration.
+**Recommended execution mode:** Use **sub-agent delegation** to call only the needed experts, once. If you must continue a follow-up conversation with the same expert, give it a `name` and switch to persistent agent collaboration.
 
 ### 1-4. Producer-Reviewer
 
@@ -81,7 +81,7 @@ A producer agent and a reviewer agent work as a pair.
 
 **Caution:** Set the maximum number of retries to 2 or 3 so that review and revision do not repeat forever.
 
-**Execution mode recommended in v2:** If you can express the review criteria in code, use **workflow orchestration**. Use the adversarial verification pattern below to verify each finding in parallel. If you must coordinate subjective judgments, run the producer and reviewer as a **named pair of persistent agents**, and exchange feedback with SendMessage. The producer keeps the earlier conversation, so it can fix exactly what was pointed out.
+**Recommended execution mode:** If you can express the review criteria in code, use **workflow orchestration**. Use the adversarial verification pattern below to verify each finding in parallel. If you must coordinate subjective judgments, run the producer and reviewer as a **named pair of persistent agents**, and exchange feedback with SendMessage. The producer keeps the earlier conversation, so it can fix exactly what was pointed out.
 
 ### 1-5. Supervisor
 
@@ -99,7 +99,7 @@ A central agent manages the task state and splits the work to match progress.
 
 **Caution:** If you split the work too finely, the supervisor must redistribute often and becomes a bottleneck.
 
-**Execution mode recommended in v2:** Use **persistent agent collaboration**. The main agent, as leader, registers tasks with `TaskCreate`, receives completion notices from workers, and redistributes work with `SendMessage` and `TaskUpdate`. If you can settle the task list in advance and can also write the distribution procedure in code, switch to workflow orchestration. In that case the supervisor has nothing of its own to judge.
+**Recommended execution mode:** Use **persistent agent collaboration**. The main agent, as leader, registers tasks with `TaskCreate`, receives completion notices from workers, and redistributes work with `SendMessage` and `TaskUpdate`. If you can settle the task list in advance and can also write the distribution procedure in code, switch to workflow orchestration. In that case the supervisor has nothing of its own to judge.
 
 ### 1-6. Hierarchical Delegation
 
@@ -114,9 +114,9 @@ An agent that receives a delegated task hands work down to its own sub-agents. U
 
 **Caution:** At three or more levels, execution slows down and earlier work context may not pass down correctly. **Two levels or fewer is recommended.**
 
-**Execution mode recommended in v2:** Orchestrate with nested workflows. A parent workflow calls a child workflow with `workflow(nameOrRef, args)`. Nested calls support only one level, which prevents the hierarchy from getting too deep. Alternatively, remove the hierarchy and restructure it as `phase()` steps in a single workflow.
+**Recommended execution mode:** Orchestrate with nested workflows. A parent workflow calls a child workflow with `workflow(nameOrRef, args)`. Nested calls support only one level, which prevents the hierarchy from getting too deep. Alternatively, remove the hierarchy and restructure it as `phase()` steps in a single workflow.
 
-## 2. Quality Verification Patterns (Added in v2)
+## 2. Quality Verification Patterns
 
 These are workflow verification patterns to add to a harness where output accuracy matters. Their purpose is to filter out results that look right at a glance but are actually wrong.
 

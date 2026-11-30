@@ -1,4 +1,4 @@
-# Orchestrator Skill Template (v2)
+# Orchestrator Skill Template
 
 The orchestrator coordinates the whole team. This document provides three templates by execution mode, and also explains how to combine execution modes phase by phase.
 
@@ -109,8 +109,8 @@ description: "Coordinates collaboration among {domain} agents. Use when the user
 
 ## Execution mode: Persistent agent collaboration
 
-Do not create an explicit team object as in v1. Agents that you run with a name in a session belong to one
-collaboration group that forms automatically. TeamCreate and TeamDelete were tools used only in v1.
+Do not create an explicit team object. Agents that you run with a name in a session belong to one
+collaboration group that forms automatically. TeamCreate and TeamDelete do not exist.
 
 ## Agent roster
 
@@ -281,7 +281,7 @@ Use the right execution mode for each phase. Write `**Execution mode:**` at the 
 6. **State the dependencies between phases.** Describe in particular detail how data passes at the points where the execution mode changes.
 7. **Prepare for errors that can actually happen.** Do not assume every task succeeds. Define how to handle each situation.
 8. **Always include test scenarios.** Write one normal scenario and at least one error scenario.
-9. **Do not include items used only in v1.** If you referenced TeamCreate, TeamDelete, `team_name`, broadcast, or the experimental flag, you wrote it wrong.
+9. **Do not include removed APIs.** If you referenced TeamCreate, TeamDelete, `team_name`, broadcast, or an experimental flag, you wrote it wrong.
 
 ## Follow-up Request Phrases to Put in `description`
 

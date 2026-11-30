@@ -228,7 +228,7 @@ When a sub-agent's completion notification arrives, save `total_tokens` and `dur
 - Information that is needed only while you make the skill (test results, revision history)
 - Manuals for users (a skill is a set of instructions that an AI agent follows)
 - General knowledge that Claude already has
-- Items used only in v1 (`TeamCreate`/`TeamDelete`, experimental flags, a `model` set in bulk for all agents)
+- Removed APIs and outdated settings (`TeamCreate`/`TeamDelete`, experimental flags, a `model` set in bulk for all agents)
 
 ## 9. Designing Skills for Reuse
 
