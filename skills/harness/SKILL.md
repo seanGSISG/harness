@@ -34,9 +34,8 @@ When the harness skill loads, check the existing setup first.
    | Add or change a skill | Skip | Skip | Skip | Required | When the links change | Required |
    | Change the structure or execution mode | Skip | Required | Affected agents only | Affected skills only | Required | Required |
 
-3. If the existing orchestrator contains `TeamCreate`, `TeamDelete`, or `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`, it is a v1 output. It does not work in the current runtime, so propose a move to v2. For the detailed method, follow "v1 to v2 migration" in `references/execution-modes.md`.
-4. Compare the actual agent and skill lists with the `CLAUDE.md` records and find mismatches.
-5. Tell the user the audit result and the execution plan, and get confirmation.
+3. Compare the actual agent and skill lists with the `CLAUDE.md` records and find mismatches.
+4. Tell the user the audit result and the execution plan, and get confirmation.
 
 ### Phase 1: Analyze the Domain and the Work
 
@@ -319,7 +318,7 @@ Verify the harness you created. For the detailed method, follow `references/skil
 - Check that each skill's YAML front matter has `name` and `description`.
 - Check that the names the agents use to refer to each other match.
 - Check that you did not create command files in `.claude/commands/`.
-- Check that the outputs contain no v1-style `TeamCreate`, `TeamDelete`, `team_name`, or experimental feature flags.
+- Check that the outputs contain no removed APIs (`TeamCreate`, `TeamDelete`, `team_name`) or experimental feature flags.
 
 #### 6-2. Verify by Execution Mode
 
@@ -380,7 +379,7 @@ In the following situations, propose an improvement with `harness:evolve`.
 - [ ] Put the data handoff methods, error handling, and test scenarios in one orchestrator skill.
 - [ ] Stated which execution mode to use: workflow orchestration, persistent agents, or sub-agents. For a mixed mode, marked it for each phase.
 - [ ] Picked each agent's `model:` by complexity, duration, autonomy, and response speed, and left the reason as a comment. Did not set the same high-performance model for all agents at once.
-- [ ] The outputs contain no v1 style such as `TeamCreate`, `TeamDelete`, or experimental feature flags.
+- [ ] The outputs contain no removed APIs such as `TeamCreate` or `TeamDelete`, and no experimental feature flags.
 - [ ] Put `.filter(Boolean)` in workflow scripts and used only literals in `meta`. Wait for all results with `parallel()` only when it is really needed.
 - [ ] Did not create files in `.claude/commands/`.
 - [ ] Checked whether the roles overlap with existing ones before creating new agents and skills. Unless one was deliberately domain-specialized, used or extended the existing one for overlaps, and no names or roles conflict.

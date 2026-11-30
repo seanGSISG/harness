@@ -10,7 +10,6 @@ This document describes the main features, constraints, and selection criteria o
 2. [Mode B: Persistent agent collaboration](#2-mode-b-persistent-agent-collaboration)
 3. [Mode C: Sub-agent delegation](#3-mode-c-sub-agent-delegation)
 4. [Decision tree for choosing an execution mode](#4-decision-tree-for-choosing-an-execution-mode)
-5. [v1 to v2 migration](#5-v1-to-v2-migration)
 
 ---
 
@@ -55,9 +54,9 @@ Run an orchestration script with the `Workflow` tool. **Code**, not the model's 
 
 ## 2. Mode B: Persistent agent collaboration
 
-Run named agents and coordinate them with a shared task list and `SendMessage`. This replaces the v1 "agent team" mode.
+Run named agents and coordinate them with a shared task list and `SendMessage`.
 
-**Biggest difference from v1:** `TeamCreate` and `TeamDelete` no longer exist. You do not create an explicit team object as in v1. Agents that you run with a name in a session belong to one collaboration group that forms automatically.
+**No team object:** `TeamCreate` and `TeamDelete` do not exist. Do not create an explicit team object. Agents that you run with a name in a session belong to one collaboration group that forms automatically.
 
 ```
 [Main agent (leader)]
@@ -138,27 +137,3 @@ Can you express the task list, verification criteria, and loop conditions in cod
 | Sub-agent pre-survey → workflow main work | C → A | The main agent or a sub-agent first identifies the task list, then passes that list to the workflow as `args` |
 
 **Principle of checking the list before orchestration:** Before you start a workflow, briefly look over the file list, review targets, and research items, and fix the task list. Knowing the shape of the work before execution makes the script simpler and cuts unneeded work.
-
-## 5. v1 to v2 migration
-
-If you find an orchestration skill or agent definition that an existing v1 harness built, propose converting it to v2 format according to the table below.
-
-| v1 element | Status | v2 replacement |
-|---------|------|---------|
-| `TeamCreate(team_name, members)` | **Removed** | Run `Agent(name: ...)` calls in parallel in one message. Named agents belong to a collaboration group that forms automatically in the session, so you do not need a separate team object. |
-| `TeamDelete` / "team cleanup" phase | **Removed** | Delete that phase. Agents end naturally when they finish their work. Stop them with `TaskStop` if needed. |
-| "Only one active team per session" constraint | **Changed form** | There is no longer an explicit team object, so the v1 constraint does not apply. Named agents work together in a collaboration group that forms automatically in the session. |
-| `SendMessage({to: "all"})` broadcast | Changed | Send a separate `SendMessage` only to each recipient that needs it. |
-| `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` | **Not needed** | Remove it from all documents and scripts. |
-| Forcing `model: "opus"` on every agent | Policy dropped | Choose a model for each agent based on the nature of its work. When in doubt, use `sonnet`, and keep model inheritance only where you chose it on purpose. |
-| Large-scale distributed execution built as a team | Improved | Move it to a `Workflow` script. Code decides the control flow, it uses structured output, and the run can resume. |
-| "Phase 0: Check conversation context" in orchestration skills | Kept | Keep the existing procedure, but add the `resumeFromRunId` option for workflow orchestration mode. |
-| `_workspace/` file-writing rules | Kept | Use them as they are. |
-| `CLAUDE.md` location guidance and change history | Kept | Use them as they are. |
-
-**Migration procedure:**
-1. In the existing orchestration skill, remove references to `TeamCreate`, `TeamDelete`, broadcast, and the experimental flag.
-2. Find the distributed-execution and verification-loop sections. If you can fix their execution flow in code in advance, convert them to workflow orchestration mode.
-3. Rewrite the remaining collaboration sections in persistent agent collaboration syntax (`Agent(name:)` + `SendMessage` + `TaskCreate` / `TaskUpdate`).
-4. Remove the blanket `model: "opus"` setting from agent definitions, and keep only settings that have a reason.
-5. Run Phase 6 verification (structure verification and test runs) again, and record it in the `CLAUDE.md` change history.

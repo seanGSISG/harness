@@ -82,7 +82,7 @@ const confirmed = results.flat().filter(Boolean)
   .filter(f => f.verdict?.status === 'confirmed')
 ```
 
-v1 used a persistent team in which reviewers shared findings with each other through `SendMessage`. If a single finding can be verified on its own, as in the example above, put enough of its evidence in the prompt and verify it right away. If it must be compared with findings from other angles, collect all review results first, then verify behind a synchronization barrier. Use persistent agents only when real-time conversation is truly necessary, such as a debate over design direction.
+If a single finding can be verified on its own, as in the example above, put enough of its evidence in the prompt and verify it right away. If it must be compared with findings from other angles, collect all review results first, then verify behind a synchronization barrier. Use persistent agents only when real-time conversation is truly necessary, such as a debate over design direction.
 
 ## Example 4: Large-Scale Code Migration — Persistent Supervisor Collaboration or Workflow Orchestration
 

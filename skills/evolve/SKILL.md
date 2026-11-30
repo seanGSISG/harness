@@ -35,7 +35,6 @@ Initial harness ──▶ Use in a real project ──▶ Current harness
 - Traces of the same type of fix request repeated 2 or more times
 - Patterns where agents repeatedly failed/retried
 - Traces of the user bypassing the orchestrator and doing work by hand (suspected orchestrator trigger failure → candidate for a description extension)
-- v1 leftovers (TeamCreate/TeamDelete/experimental flag) remain in the orchestrator → point to the migration procedure of the harness skill
 
 ### Phase 2: Classify the Feedback Type and Map the Fix Target
 
