@@ -1,114 +1,114 @@
-# QA 에이전트 설계 가이드
+# QA Agent Design Guide
 
-빌드 하네스에 QA 에이전트를 포함할 때 참고할 지침이다. 실제 프로젝트에서 발견된 버그와 그 원인을 바탕으로, QA 에이전트가 놓치기 쉬운 결함을 찾아내는 방법을 설명한다.
-
----
-
-## 목차
-
-1. [QA 에이전트가 놓치는 결함의 패턴](#1-qa-에이전트가-놓치는-결함의-패턴)
-2. [통합 정합성 검증](#2-통합-정합성-검증-integration-coherence-verification)
-3. [QA 에이전트 설계 원칙](#3-qa-에이전트-설계-원칙)
-4. [워크플로로 수행하는 QA(v2)](#4-워크플로우-기반-qa-v2)
-5. [검증 체크리스트 템플릿](#5-검증-체크리스트-템플릿)
-6. [QA 에이전트 정의 템플릿](#6-qa-에이전트-정의-템플릿)
+Use these guidelines when you include a QA agent in a build harness. Based on bugs found in real projects and their causes, this guide explains how a QA agent can find the defects it most easily misses.
 
 ---
 
-## 1. QA 에이전트가 놓치는 결함의 패턴
+## Table of Contents
 
-### 1-1. 구성 요소 연결부의 계약 불일치(Boundary Mismatch)
+1. [Patterns of defects that QA agents miss](#1-patterns-of-defects-that-qa-agents-miss)
+2. [Integration coherence verification](#2-integration-coherence-verification)
+3. [QA agent design principles](#3-qa-agent-design-principles)
+4. [Workflow-based QA (v2)](#4-workflow-based-qa-v2)
+5. [Verification checklist template](#5-verification-checklist-template)
+6. [QA agent definition template](#6-qa-agent-definition-template)
 
-가장 자주 발생하는 결함이다. 두 구성 요소를 따로 보면 모두 올바르게 구현되어 있지만, 연결 지점에서 서로 다른 계약을 따르는 경우다.
+---
 
-| 연결 지점 | 불일치 예시 | 놓치는 이유 |
+## 1. Patterns of Defects That QA Agents Miss
+
+### 1-1. Contract Mismatch at Component Boundaries (Boundary Mismatch)
+
+This is the most frequent defect. Each of two components is correctly implemented when you look at it alone, but they follow different contracts at the point where they connect.
+
+| Boundary | Mismatch example | Why it is missed |
 |--------|-----------|-----------|
-| API 응답 → 프런트엔드 훅 | API는 `{ projects: [...] }`를 반환하지만 훅은 `Project[]`를 기대한다. | 각 구성 요소만 따로 검증하고 서로 비교하지 않는다. |
-| API 응답 필드명 → 타입 정의 | API는 `thumbnailUrl`(camelCase), 타입은 `thumbnail_url`(snake_case)을 사용한다. | 제네릭으로 타입을 단언하면 컴파일러가 감지하지 못한다. |
-| 파일 경로 → 링크 `href` | 페이지는 `/dashboard/create`에 있지만 링크는 `/create`를 가리킨다. | 파일 구조와 `href`를 서로 비교하지 않는다. |
-| 상태 전이 맵 → 실제 `status` 갱신 | 맵에는 전이가 정의되어 있지만 코드에는 상태를 바꾸는 처리가 빠져 있다. | 맵이 있는지만 확인하고 실제 갱신 코드를 추적하지 않는다. |
-| API 엔드포인트 → 프런트엔드 훅 | API는 있지만 이를 호출하는 훅이 없다. | API 목록과 훅 목록을 일대일로 대조하지 않는다. |
-| 즉시 응답 → 비동기 처리 결과 | API는 즉시 `{ status }`를 반환하지만 프런트엔드는 최종 결과 필드에 접근한다. | 즉시 응답과 최종 응답을 구분하지 않고 타입만 확인한다. |
+| API response → frontend hook | The API returns `{ projects: [...] }`, but the hook expects `Project[]`. | Each component is verified alone and never compared with the other. |
+| API response field name → type definition | The API uses `thumbnailUrl` (camelCase), and the type uses `thumbnail_url` (snake_case). | When a generic asserts the type, the compiler does not detect it. |
+| File path → link `href` | The page is at `/dashboard/create`, but the link points to `/create`. | The file structure and the `href` values are not compared. |
+| State transition map → actual `status` update | The map defines a transition, but the code that changes the state is missing. | The check only confirms that the map exists and does not trace the actual update code. |
+| API endpoint → frontend hook | The API exists, but no hook calls it. | The API list and the hook list are not matched one to one. |
+| Immediate response → async processing result | The API immediately returns `{ status }`, but the frontend accesses the final result fields. | Only the types are checked, without telling the immediate response apart from the final response. |
 
-### 1-2. 정적 코드 검토만으로 찾기 어려운 이유
+### 1-2. Why Static Code Review Alone Has Difficulty Finding These
 
-- **제네릭 타입의 한계**: `fetchJson<Project[]>()`처럼 쓰면 실제 응답이 `{ projects: [...] }`여도 컴파일을 통과한다.
-- **빌드에 성공해도 정상 동작을 보장할 수 없는 이유**: 타입 단언, `any`, 제네릭을 사용한 코드는 빌드에는 성공해도 실행 중에 실패할 수 있다.
-- **API의 존재 여부와 응답 계약은 서로 다른 검증 대상**: “API가 있는가?”를 확인하는 것과 “API 응답이 호출하는 쪽에서 기대하는 값과 일치하는가?”를 확인하는 것은 전혀 다른 일이다.
+- **Limits of generic types**: If you write `fetchJson<Project[]>()`, the code compiles even when the actual response is `{ projects: [...] }`.
+- **Why a successful build does not guarantee correct behavior**: Code that uses type assertions, `any`, or generics can build successfully and still fail at runtime.
+- **API existence and the response contract are different verification targets**: To check "Does the API exist?" and to check "Does the API response match what the caller expects?" are completely different tasks.
 
-<a id="2-통합-정합성-검증-integration-coherence-verification"></a>
+<a id="2-integration-coherence-verification"></a>
 
-## 2. 통합 정합성 검증(Integration Coherence Verification)
+## 2. Integration Coherence Verification
 
-QA 에이전트에는 구성 요소를 **서로 대조하는 검증**을 반드시 포함해야 한다. 아래 예시는 Next.js를 기준으로 하지만, 이 원칙은 어떤 기술 스택에나 적용된다. 생산자 코드와 소비자 코드를 함께 열어 양쪽의 계약을 비교한다.
+A QA agent must include **verification that compares components against each other**. The examples below use Next.js, but the principle applies to any tech stack. Open the producer code and the consumer code together and compare the contract on both sides.
 
-### 2-1. API 응답과 프런트엔드 훅 타입 대조
-
-```
-1. API 라우트(route)의 응답 직렬화 지점(NextResponse.json() 등)에서 응답 구조를 추출한다.
-2. 대응하는 훅이나 클라이언트에서 기대하는 타입(fetchJson<T>의 T 등)을 확인한다.
-3. 응답 구조와 T를 비교한다. API가 { data: [...] }를 반환한다면 훅이 .data를 꺼내는지까지 확인한다.
-```
-
-특히 페이지네이션으로 감싼 응답을 배열로 잘못 받는 경우, snake_case와 camelCase 사이의 변환이 빠진 경우, 즉시 응답(202)과 최종 응답의 구조가 다른 경우를 확인한다.
-
-### 2-2. 파일 경로와 링크·라우터 경로 대조
+### 2-1. Compare API Responses with Frontend Hook Types
 
 ```
-1. 라우팅 파일 구조에서 URL 패턴을 추출한다. (group)은 제거하고 [param]은 동적 세그먼트로 처리한다.
-2. 코드에 있는 모든 href=, router.push(, redirect( 값을 수집한다.
-3. 각 링크가 실제로 존재하는 경로와 일치하는지 확인한다.
+1. Extract the response shape from the API route's response serialization point (NextResponse.json(), etc.).
+2. Check the type that the matching hook or client expects (the T in fetchJson<T>, etc.).
+3. Compare the response shape with T. If the API returns { data: [...] }, also confirm that the hook unwraps .data.
 ```
 
-### 2-3. 상태 전이가 빠짐없이 구현되었는지 추적
+In particular, look for paginated responses that are wrongly received as arrays, missing conversion between snake_case and camelCase, and immediate (202) responses whose shape differs from the final response.
+
+### 2-2. Compare File Paths with Link and Router Paths
 
 ```
-1. 상태 전이 맵에서 허용된 전이 목록을 추출한다.
-2. status를 갱신하는 코드를 모두 검색한다.
-3. 코드에서 일어나는 전이가 맵에 정의되어 있는지 확인한다. 허용되지 않은 전이가 없어야 한다.
-4. 맵에는 있지만 코드에서 실행되지 않는 전이를 찾는다. 쓰이지 않는 전이가 없어야 한다.
-5. 특히 중간 상태에서 최종 상태로 넘어가는 처리가 빠졌는지 확인한다.
+1. Extract URL patterns from the routing file structure. Remove (group) and treat [param] as a dynamic segment.
+2. Collect every href=, router.push(, and redirect( value in the code.
+3. Confirm that each link matches a path that actually exists.
 ```
 
-### 2-4. API 엔드포인트와 프런트엔드 훅을 일대일로 대조
+### 2-3. Trace Whether Every State Transition Is Implemented
 
 ```
-1. HTTP 메서드별 엔드포인트 목록을 추출한다.
-2. 클라이언트의 fetch 호출 URL 목록을 추출한다.
-3. 호출되지 않는 엔드포인트가 클라이언트에서 직접 호출하지 않는 관리용 API인지, 호출 코드가 빠진 것인지 판단한다.
+1. Extract the list of allowed transitions from the state transition map.
+2. Search for all code that updates status.
+3. Confirm that every transition in the code is defined in the map. There must be no disallowed transitions.
+4. Find transitions that are in the map but never run in the code. There must be no unused transitions.
+5. In particular, check whether the step from an intermediate state to the final state is missing.
 ```
 
-## 3. QA 에이전트 설계 원칙
+### 2-4. Match API Endpoints and Frontend Hooks One to One
 
-### 3-1. 모든 도구를 쓸 수 있는 에이전트 유형을 선택한다
+```
+1. Extract the list of endpoints per HTTP method.
+2. Extract the list of URLs in the client's fetch calls.
+3. For each endpoint that nothing calls, decide whether it is an admin API that the client does not call directly, or whether the calling code is missing.
+```
 
-QA 에이전트가 `Explore` 유형이면 파일을 읽는 작업만 할 수 있다. QA를 제대로 수행하려면 `Grep`으로 패턴을 찾고, 스크립트를 실행해 결과를 자동으로 대조하며, 필요하면 코드를 수정할 수 있어야 한다. `general-purpose` 또는 모든 도구를 쓸 수 있는 사용자 정의 유형을 선택하고, 에이전트 정의에 “검증 → 보고 → 수정 요청” 절차를 명시한다.
+## 3. QA Agent Design Principles
 
-### 3-2. 체크리스트에는 존재 여부보다 대조 결과를 담는다
+### 3-1. Choose an Agent Type That Can Use All Tools
 
-| 단순한 체크리스트 | 대조 중심 체크리스트 |
+If the QA agent is of the `Explore` type, it can only read files. To do QA correctly, the agent must be able to find patterns with `Grep`, run scripts to compare results automatically, and change code when necessary. Choose `general-purpose` or a custom type that can use all tools, and state the "verify → report → request fix" procedure in the agent definition.
+
+### 3-2. Put Comparison Results in the Checklist, Not Just Existence
+
+| Simple checklist | Comparison-focused checklist |
 |---------------|---------------|
-| API 엔드포인트가 있는가? | API 응답 구조와 대응하는 훅의 타입이 일치하는가? |
-| 상태 전이 맵이 정의되어 있는가? | `status`를 갱신하는 모든 코드가 전이 맵과 일치하는가? |
-| 페이지 파일이 있는가? | 코드의 모든 링크가 실제로 존재하는 페이지를 가리키는가? |
-| 엄격 모드(strict mode)를 사용하는가? | 제네릭 타입 단언으로 타입 안전성을 우회한 곳이 없는가? |
+| Does the API endpoint exist? | Does the API response shape match the type of the matching hook? |
+| Is the state transition map defined? | Does all code that updates `status` match the transition map? |
+| Does the page file exist? | Does every link in the code point to a page that actually exists? |
+| Is strict mode used? | Is there no place that bypasses type safety with a generic type assertion? |
 
-### 3-3. 연결된 양쪽 코드를 함께 읽는다
+### 3-3. Read the Code on Both Sides of a Connection Together
 
-연결 지점에서 생기는 버그를 찾으려면 한쪽 코드만 읽어서는 안 된다. API 라우트와 대응하는 훅, 상태 전이 맵과 실제 갱신 코드, 파일 구조와 링크 경로를 각각 함께 읽는다. 에이전트 정의에도 이 원칙을 분명하게 적는다.
+To find bugs that occur at boundaries, do not read the code on only one side. Read these pairs together: the API route and its matching hook, the state transition map and the actual update code, and the file structure and the link paths. Also write this principle clearly in the agent definition.
 
-### 3-4. 모든 모듈을 만든 뒤가 아니라 각 모듈을 완성할 때마다 QA를 실행한다
+### 3-4. Run QA as Each Module Is Completed, Not After All Modules Are Built
 
-QA를 전체 구현이 끝난 뒤에만 실행하면 버그가 쌓여 수정 비용이 늘고, 초기에 생긴 계약 불일치가 후속 모듈까지 퍼진다. API 엔드포인트 한 개를 완성할 때마다 해당 API와 대응하는 훅을 곧바로 대조하는 **점진적 QA(incremental QA)**를 권장한다.
+If you run QA only after the full implementation is done, bugs accumulate and the cost to fix them grows, and an early contract mismatch spreads into later modules. We recommend **incremental QA**: each time you complete one API endpoint, immediately compare that API with its matching hook.
 
-<a id="4-워크플로우-기반-qa-v2"></a>
+<a id="4-workflow-based-qa-v2"></a>
 
-## 4. 워크플로로 수행하는 QA(v2)
+## 4. Workflow-Based QA (v2)
 
-검증할 연결 지점을 목록으로 만들 수 있다면 QA 과정도 워크플로로 구성할 수 있다.
+If you can list the boundaries to verify, you can also build the QA process as a workflow.
 
 ```javascript
-// 연결 지점을 나누어 검사 → 발견한 항목마다 반대 관점에서 재검증
+// Inspect each boundary separately → re-verify each finding from the opposing view
 const FINDINGS = { type: 'object', required: ['findings'], properties: {
   findings: { type: 'array', items: { type: 'object',
     required: ['title', 'file', 'evidence'], properties: {
@@ -116,96 +116,96 @@ const FINDINGS = { type: 'object', required: ['findings'], properties: {
 const VERDICT = { type: 'object', required: ['status', 'reason'], properties: {
   status: { type: 'string', enum: ['confirmed', 'refuted', 'uncertain'] },
   reason: { type: 'string' } } }
-const boundaries = args.boundaries  // 사전 조사로 추출: [{api: '...', consumer: '...'}, ...]
+const boundaries = args.boundaries  // Extracted by prior investigation: [{api: '...', consumer: '...'}, ...]
 const found = await pipeline(
   boundaries,
-  b => agent(`양쪽을 함께 읽고 계약 불일치를 찾아라: ${b.api} ↔ ${b.consumer}`,
-    { agentType: 'qa-inspector', phase: '검사', schema: FINDINGS }),
+  b => agent(`Read both sides together and find contract mismatches: ${b.api} ↔ ${b.consumer}`,
+    { agentType: 'qa-inspector', phase: 'Inspect', schema: FINDINGS }),
   r => parallel((r?.findings ?? []).map(f => () =>
-    agent(`이 불일치가 실제 실행 오류를 일으키는지 반대 관점에서 검증하라: ${JSON.stringify(f)}`,
-      { phase: '재검증', schema: VERDICT }).then(verdict => ({ ...f, verdict }))))
+    agent(`From the opposing view, verify whether this mismatch causes an actual runtime error: ${JSON.stringify(f)}`,
+      { phase: 'Re-verify', schema: VERDICT }).then(verdict => ({ ...f, verdict }))))
 )
 const confirmed = found.flat().filter(Boolean)
   .filter(f => f.verdict?.status === 'confirmed')
 return { confirmed }
 ```
 
-발견한 항목을 반대 관점에서 다시 검증하고 `confirmed` 판정만 남기면, 그럴듯해 보이지만 실제로는 문제가 아닌 지적을 걸러낼 수 있다. 따라서 최종 QA 보고서에 담긴 지적을 더 신뢰할 수 있다.
+If you re-verify each finding from the opposing view and keep only the `confirmed` verdicts, you can filter out findings that look plausible but are not actual problems. This makes the findings in the final QA report more reliable.
 
-## 5. 검증 체크리스트 템플릿
+## 5. Verification Checklist Template
 
-웹 애플리케이션을 검사하는 QA 에이전트 정의에 아래 통합 정합성 체크리스트를 포함한다.
+Include the integration coherence checklist below in the definition of a QA agent that inspects a web application.
 
 ```markdown
-### 통합 정합성 검증(웹 앱)
+### Integration Coherence Verification (Web App)
 
-#### API와 프런트엔드 연결
-- [ ] 모든 API 라우트의 응답 구조와 대응하는 훅의 제네릭 타입이 일치하는지 확인한다.
-- [ ] 훅이 객체로 감싼 응답({ items: [...] })에서 실제 데이터 값을 꺼내는지 확인한다.
-- [ ] snake_case와 camelCase 사이의 변환을 일관되게 적용하는지 확인한다.
-- [ ] 프런트엔드가 즉시 응답(202)과 최종 응답의 구조를 구분하는지 확인한다.
-- [ ] 모든 API 엔드포인트에 대응하는 프런트엔드 훅이 있고 실제로 호출되는지 확인한다.
+#### API and Frontend Connection
+- [ ] Confirm that the response shape of every API route matches the generic type of its matching hook.
+- [ ] Confirm that the hook unwraps the actual data value from a response wrapped in an object ({ items: [...] }).
+- [ ] Confirm that conversion between snake_case and camelCase is applied consistently.
+- [ ] Confirm that the frontend tells apart the shape of the immediate response (202) and the final response.
+- [ ] Confirm that every API endpoint has a matching frontend hook and that the hook is actually called.
 
-#### 라우팅 정합성
-- [ ] 코드의 모든 href/router.push 값이 실제 페이지 파일 경로와 일치하는지 확인한다.
-- [ ] 라우트 그룹(route group)에 쓴 (group)이 URL에서 빠진다는 점을 반영해 경로를 검증한다.
-- [ ] 동적 세그먼트([id])에 올바른 매개변수 값이 들어가는지 확인한다.
+#### Routing Coherence
+- [ ] Confirm that every href/router.push value in the code matches an actual page file path.
+- [ ] Verify paths with the fact in mind that a (group) used for a route group is dropped from the URL.
+- [ ] Confirm that dynamic segments ([id]) receive correct parameter values.
 
-#### 상태 머신 정합성
-- [ ] 정의된 모든 상태 전이가 코드에서 실행되는지 확인한다(쓰이지 않는 전이가 없어야 한다).
-- [ ] 코드의 모든 status 갱신이 전이 맵에 정의되어 있는지 확인한다(허용되지 않은 전이가 없어야 한다).
-- [ ] 중간 상태에서 최종 상태로 넘어가는 처리가 빠지지 않았는지 확인한다.
-- [ ] 프런트엔드의 상태에 따른 분기(if status === "X")에 있는 X가 실제로 도달할 수 있는 상태인지 확인한다.
+#### State Machine Coherence
+- [ ] Confirm that every defined state transition runs in the code (there must be no unused transitions).
+- [ ] Confirm that every status update in the code is defined in the transition map (there must be no disallowed transitions).
+- [ ] Confirm that the step from an intermediate state to the final state is not missing.
+- [ ] Confirm that the X in each state-based branch in the frontend (if status === "X") is a state that can actually be reached.
 
-#### 데이터 흐름 정합성
-- [ ] DB 스키마 필드명과 API 응답 필드명의 대응 관계가 일관되는지 확인한다.
-- [ ] 프런트엔드 타입 정의와 API 응답의 필드명이 일치하는지 확인한다.
-- [ ] 양쪽에서 선택적 필드(optional field)의 null/undefined 값을 일관되게 처리하는지 확인한다.
+#### Data Flow Coherence
+- [ ] Confirm that the mapping between DB schema field names and API response field names is consistent.
+- [ ] Confirm that the field names in the frontend type definitions match the API response.
+- [ ] Confirm that both sides handle null/undefined values of optional fields consistently.
 ```
 
-## 6. QA 에이전트 정의 템플릿
+## 6. QA Agent Definition Template
 
 ```markdown
 ---
 name: qa-inspector
-description: "명세 준수 여부와 통합 정합성, 디자인 품질을 검증하는 QA 에이전트다."
+description: "A QA agent that verifies spec compliance, integration coherence, and design quality."
 ---
 
-# QA 에이전트
+# QA Agent
 
-## 주요 역할
-명세대로 구현되었는지 확인하고 **모듈 사이의 통합 정합성**을 검증한다.
+## Core Role
+Confirm that the implementation follows the spec, and verify **integration coherence between modules**.
 
-## 검증 우선순위
-1. **통합 정합성**(가장 높음) — 연결 지점의 계약 불일치는 실행 중 오류를 일으키는 주요 원인이다.
-2. **기능 명세 준수** — API, 상태 머신, 데이터 모델을 확인한다.
-3. **디자인 품질** — 색상, 글꼴, 반응형 동작을 확인한다.
-4. **코드 품질** — 쓰이지 않는 코드와 명명 규칙을 확인한다.
+## Verification Priorities
+1. **Integration coherence** (highest) — Contract mismatches at boundaries are the main cause of runtime errors.
+2. **Functional spec compliance** — Check the API, state machine, and data model.
+3. **Design quality** — Check colors, fonts, and responsive behavior.
+4. **Code quality** — Check unused code and naming conventions.
 
-## 검증 방법: 연결된 양쪽 코드를 함께 읽기
-| 검증 대상 | 생산자 | 소비자 |
+## Verification Method: Read the Code on Both Sides of a Connection Together
+| Verification target | Producer | Consumer |
 |----------|-------|-------|
-| API 응답 구조 | 응답 직렬화 지점 | 클라이언트가 기대하는 타입 |
-| 라우팅 | 라우팅 파일 구조 | href, router.push 값 |
-| 상태 전이 | 전이 맵 | status 갱신 코드 |
-| DB → API → UI | DB 테이블의 열 이름 | API 응답 필드 → 타입 정의 |
+| API response shape | Response serialization point | Type the client expects |
+| Routing | Routing file structure | href, router.push values |
+| State transitions | Transition map | status update code |
+| DB → API → UI | DB table column names | API response fields → type definitions |
 
-## 보고 및 수정 요청 절차
-- 문제를 발견하면 담당 에이전트에게 곧바로 구체적인 수정 사항을 요청한다(파일:줄 번호 + 수정 방법).
-- 연결 지점에서 문제가 생겼다면 양쪽 담당 에이전트에게 모두 알린다.
-- 리더에게는 통과, 실패, 미검증 항목을 구분한 검증 보고서를 보낸다.
+## Reporting and Fix Request Procedure
+- When you find a problem, immediately ask the responsible agent for a specific fix (file:line number + how to fix).
+- If the problem occurs at a boundary, notify the responsible agents on both sides.
+- Send the leader a verification report that separates passed, failed, and unverified items.
 ```
 
 ---
 
-## 실제 사례: 발견된 버그와 원인
+## Real Cases: Bugs Found and Their Causes
 
-| 버그 | 연결 지점 | 원인 |
+| Bug | Boundary | Cause |
 |------|----------|------|
-| `projects?.filter is not a function` | API → 훅 | API는 `{projects:[]}`를 반환하지만 훅은 배열을 기대한다. |
-| 대시보드의 모든 링크에서 404 발생 | 파일 경로 → `href` | `/dashboard/` 접두사가 빠져 있다. |
-| 썸네일 이미지가 보이지 않음 | API → UI 구성 요소 | `thumbnailUrl`과 `thumbnail_url`이 일치하지 않는다. |
-| 선택한 값이 저장되지 않음 | API → 훅 | API는 있지만 대응하는 훅이 없다. |
-| 생성 페이지가 계속 대기 상태에 머묾 | 상태 전이 → 코드 | 최종 상태로 바꾸는 코드가 빠져 있다. |
-| `data.failedIndices` 접근 시 크래시 발생 | 즉시 응답 → 프런트엔드 | 프런트엔드가 즉시 응답에서 백그라운드 처리 결과에 접근한다. |
-| 완료 뒤 상세 페이지를 열면 404 발생 | 파일 경로 → `href` | 라우트 접두사가 일치하지 않는다. |
+| `projects?.filter is not a function` | API → hook | The API returns `{projects:[]}`, but the hook expects an array. |
+| 404 on every link in the dashboard | File path → `href` | The `/dashboard/` prefix is missing. |
+| Thumbnail images do not appear | API → UI component | `thumbnailUrl` and `thumbnail_url` do not match. |
+| Selected values are not saved | API → hook | The API exists, but there is no matching hook. |
+| The generation page stays in a waiting state | State transition → code | The code that changes to the final state is missing. |
+| Crash when accessing `data.failedIndices` | Immediate response → frontend | The frontend accesses the background processing result from the immediate response. |
+| 404 when opening the detail page after completion | File path → `href` | The route prefix does not match. |

@@ -1,120 +1,120 @@
-# Claude 모델 선택 가이드
+# Claude Model Selection Guide
 
-에이전트에 사용할 모델은 업무의 **복잡도, 예상 기간, 필요한 자율성, 응답 속도**라는 네 가지 기준으로 고른다. 모델은 에이전트 정의 파일의 YAML 프론트매터(머리말)에 있는 `model:`, `Agent` 도구의 `model` 매개변수, `Workflow`의 `agent()`에 전달하는 `opts.model`에서 지정할 수 있다. 선택한 이유는 에이전트 정의나 조율 스킬에 주석으로 남긴다.
+Choose the model for an agent by four criteria of the work: **complexity, expected duration, required autonomy, and response speed**. You can set the model in `model:` in the YAML front matter of the agent definition file, in the `model` parameter of the `Agent` tool, or in `opts.model` passed to `agent()` in `Workflow`. Leave the reason for your choice as a comment in the agent definition or the orchestration skill.
 
-## 요약 결정표
+## Summary Decision Table
 
-| 모델 | 선택 기준 | 대표 작업 |
+| Model | Selection criteria | Typical tasks |
 |------|----------|----------|
-| **fable** | 복잡한 목표를 바탕으로 스스로 계획하고 여러 단계를 이어 최종 산출물까지 만드는 장기·자율형 모델 | 고난도 추론, 창의 작업, 에이전트 조율, 계획부터 장기 실행까지 맡겨야 하는 매우 어려운 작업 |
-| **opus** | 전문적이고 복잡한 문제를 깊이 분석해 정교한 판단과 결론을 내리는 추론 중심 모델 | 설계·아키텍처, 코드 생성, 복잡한 분석, 교차 검증, 창작 |
-| **sonnet** | 글쓰기, 코딩, 분석, 조사 등 일상 업무 대부분을 균형 있게 처리하는 범용 모델 | 일반적인 글쓰기·코딩·조사, 로그 파싱, 형식 변환, 정적 파일 검사, 배포 스크립트 실행, 단순 수집 |
+| **fable** | A long-running, autonomous model that plans on its own from a complex goal and chains many steps through to the final output | Hard reasoning, creative work, agent orchestration, very hard tasks that you must hand over from planning through long-running execution |
+| **opus** | A reasoning-focused model that analyzes specialized, complex problems in depth and reaches precise judgments and conclusions | Design and architecture, code generation, complex analysis, cross-verification, creative writing |
+| **sonnet** | A general-purpose model that handles most everyday work, such as writing, coding, analysis, and research, in a balanced way | General writing, coding, and research; log parsing; format conversion; static file checks; running deployment scripts; simple collection |
 
 ## 1. Fable
 
-**주요 역할:** 계획을 세워 장기간 자율적으로 수행해야 하는 매우 어려운 작업에 알맞다. 질문에 바로 답하는 데 그치지 않고, 목표를 이해한 뒤 여러 단계를 계획하고 이어서 최종 산출물을 만든다.
+**Main role:** Suits very hard tasks that need a plan and long autonomous execution. It does not stop at answering a question directly. It understands the goal, plans several steps, and carries them through to the final output.
 
-### 잘 맞는 작업
+### Good fit
 
-**① 여러 단계가 이어지는 장기 작업** — 한 번의 답변으로 끝나지 않고 여러 작업을 차례로 수행해야 할 때 사용한다.
-- 시장 조사 → 경쟁사 분석 → 전략 수립 → 보고서 작성
-- 요구사항 분석 → 서비스 구조 설계 → 개발 계획 작성 → 산출물 제작
-- 여러 문서를 검토한 뒤 종합 결론과 실행 계획 도출
-- 장기 프로젝트의 전체 과정 설계
+**① Long tasks with many chained steps** — Use it when one answer is not enough and several tasks must run in sequence.
+- Market research → competitor analysis → strategy development → report writing
+- Requirements analysis → service architecture design → development plan → output production
+- Review several documents, then derive an overall conclusion and an action plan
+- Design the full process of a long-term project
 
-개별 단계가 따로 떨어져 있지 않고 **앞 단계의 결과가 다음 단계에 영향을 주는 작업**이라는 점이 중요하다.
+The key point is that the steps are not separate: **the result of each step affects the next step**.
 
-**② 분량이 많고 내용이 복잡한 자료 검토** — 논문, 보고서, 회의록, 기술 문서처럼 양이 많고 복잡한 자료를 함께 검토해야 할 때 사용한다. 단순 요약이 아니라 다음 작업까지 해야 하는 경우다.
-- 여러 자료 사이의 공통점과 차이점 분석
-- 서로 충돌하는 주장 확인
-- 핵심 근거와 주변 정보를 구분
-- 많은 자료를 논리적인 산출물 하나로 종합
+**② Review of large, complex material** — Use it when you must review large, complex material together, such as papers, reports, meeting minutes, and technical documents. This is for cases that need more than a simple summary, namely:
+- Analyze similarities and differences across sources
+- Identify conflicting claims
+- Separate core evidence from surrounding information
+- Synthesize a lot of material into one logical output
 
-**③ 막연한 아이디어를 구체적인 산출물로 만들기** — 요구사항이 확정되지 않고 대략적인 아이디어만 주어졌을 때, 필요한 세부 사항을 스스로 정해 산출물을 만드는 작업이다.
-- "이런 느낌의 서비스"라는 아이디어를 사업 기획서로 발전
-- 대략적인 주제만으로 발표 자료의 구조와 내용 설계
-- 불완전한 제품 아이디어를 기능 목록과 개발 계획으로 구체화
-- 초안이 없는 상태에서 완성된 보고서나 콘텐츠 제작
+**③ Turning a vague idea into a concrete output** — Work where the requirements are not fixed and only a rough idea is given, so the model must decide the needed details on its own and produce the output.
+- Develop an idea like "a service with this kind of feel" into a business plan
+- Design the structure and content of a presentation from only a rough topic
+- Turn an incomplete product idea into a feature list and a development plan
+- Produce a finished report or content with no draft to start from
 
-정해진 지시를 그대로 따르는 능력보다 **비어 있는 부분을 판단해서 채우는 능력**이 중요할 때 선택한다.
+Choose it when **the ability to judge and fill in the gaps** matters more than the ability to follow set instructions exactly.
 
-**④ 깊은 추론과 계획·조정·장기 실행이 함께 필요한 문제** — Fable이 Opus보다 무조건 더 깊게 추론하는 것은 아니다. 깊은 추론과 함께 계획, 조정, 장기 실행까지 필요한 문제에 Fable이 더 알맞다.
+**④ Problems that need deep reasoning together with planning, coordination, and long-running execution** — Fable does not always reason more deeply than Opus. Fable is the better fit for problems that need planning, coordination, and long-running execution in addition to deep reasoning.
 
-### Fable을 선택할 때
+### When to choose Fable
 
-- 결과를 얻기까지 여러 단계를 거쳐야 할 때
-- 사용자가 모든 절차를 직접 지정하기 어려울 때
-- 모델이 스스로 작업 순서를 계획해야 할 때
-- 방대한 자료를 바탕으로 완성된 산출물을 만들어야 할 때
-- 짧은 답변보다 프로젝트 단위의 결과가 필요할 때
+- When reaching the result takes many steps
+- When it is hard for the user to specify every procedure
+- When the model must plan the order of work on its own
+- When you must produce a finished output from a large body of material
+- When you need a project-level result rather than a short answer
 
 ## 2. Opus
 
-**주요 역할:** 어려운 문제를 깊이 분석해 해결하는 고성능 추론 모델이다. Fable이 장기 계획과 자율 실행에 알맞다면, Opus는 범위가 정해진 문제를 깊이 파고들어 논리적으로 분석하는 데 알맞다.
+**Main role:** A high-performance reasoning model that analyzes and solves hard problems in depth. Where Fable suits long-term planning and autonomous execution, Opus suits digging deep into a problem with a defined scope and analyzing it logically.
 
-### 잘 맞는 작업
+### Good fit
 
-**① 복잡한 조사와 분석** — 정보를 찾는 데서 끝나지 않고 여러 근거를 평가해 논리적인 결론을 내려야 하는 작업이다.
-- 복잡한 산업이나 시장을 깊이 조사
-- 여러 연구 결과의 비교 분석
-- 정책이나 사업 전략의 장단점 평가
-- 데이터와 문서를 바탕으로 원인과 결과 분석
-- 서로 다른 관점을 종합한 결론 작성
+**① Complex research and analysis** — Work that does not stop at finding information but must weigh several pieces of evidence and reach a logical conclusion.
+- In-depth research into a complex industry or market
+- Comparative analysis of several research results
+- Evaluation of the pros and cons of a policy or business strategy
+- Cause-and-effect analysis based on data and documents
+- A conclusion that synthesizes different perspectives
 
-**② 긴 기술 문서 검토** — 전문 용어가 많고 구조가 복잡한 문서를 읽고 이해하는 작업이다. 소프트웨어 설계 문서, 시스템 아키텍처 문서, 연구 논문, 기술 규격서, 제품 요구사항 문서, 복잡한 API·개발 문서가 이에 해당한다. 문서를 짧게 줄이는 일보다 **논리 구조와 기술적 의미를 파악하는 일**에 알맞다.
+**② Review of long technical documents** — Reading and understanding documents with much specialized terminology and a complex structure. Examples are software design documents, system architecture documents, research papers, technical specifications, product requirements documents, and complex API and development documentation. It suits **grasping the logical structure and technical meaning** more than shortening a document.
 
-**③ 연구 방법론 검토** — 연구 결과뿐 아니라 그 결과를 얻은 방법이 타당한지도 따져 보는 작업이다.
-- 연구 설계가 적절한지, 표본이 충분한지, 표본에 편향이 없는지 확인
-- 측정 방식과 통계적 결론에 문제가 없는지 확인
-- 결론이 실제 근거보다 과장되지는 않았는지, 다르게 해석할 여지는 없는지 검토
+**③ Review of research methodology** — Work that checks not only the research results but also whether the method used to get them is valid.
+- Check whether the research design is suitable, the sample is large enough, and the sample is free of bias
+- Check the measurement method and the statistical conclusions for problems
+- Check whether the conclusion overstates the actual evidence and whether other interpretations are possible
 
-**④ 여러 개발 단계를 스스로 수행하는 코딩** — 코드 한두 줄을 만드는 데 그치지 않고 목표를 이해해 여러 개발 작업을 이어서 수행한다.
-- 기존 코드베이스 분석과 오류 원인 탐색
-- 여러 파일에 걸친 코드 수정, 기능 구현, 테스트 작성
-- 코드 구조를 개선하고 개발 과정에서 다음 작업을 스스로 판단
+**④ Coding that runs several development steps on its own** — It does not stop at writing a line or two of code. It understands the goal and carries out several development tasks in sequence.
+- Analyze an existing codebase and find the cause of errors
+- Change code across multiple files, implement features, and write tests
+- Improve code structure and decide the next task on its own during development
 
-### Opus를 선택할 때
+### When to choose Opus
 
-- 문제가 전문적이고 어렵지만 **범위는 비교적 명확할 때**
-- 깊이 있는 논리 분석과 검토가 필요할 때
-- 기술 문서나 논문을 정확히 이해해야 할 때
-- 연구나 분석의 허점을 찾아야 할 때
-- 복잡한 코딩이나 기술 문제를 해결해야 할 때
+- When the problem is specialized and hard but **its scope is relatively clear**
+- When you need in-depth logical analysis and review
+- When you must understand technical documents or papers accurately
+- When you must find weaknesses in research or analysis
+- When you must solve complex coding or technical problems
 
 ## 3. Sonnet
 
-**주요 역할:** 일상 업무 대부분을 안정적으로 수행하는 균형 잡힌 범용 모델이다. 매우 복잡하거나 전문적인 판단이 필요한 작업이 아니라면 글쓰기, 코딩, 조사, 분석에 두루 쓸 수 있다.
+**Main role:** A balanced, general-purpose model that reliably handles most everyday work. Unless a task is very complex or needs specialized judgment, you can use it broadly for writing, coding, research, and analysis.
 
-### 잘 맞는 작업
+### Good fit
 
-**① 글쓰기와 콘텐츠 제작** — 이메일, 블로그 글, 보고서 초안, 광고 문구, 문장 교정·재작성, 발표 원고, SNS 콘텐츠 기획, 아이디어 구상에 알맞다.
+**① Writing and content creation** — Suits emails, blog posts, report drafts, ad copy, proofreading and rewriting, presentation scripts, social media content planning, and brainstorming.
 
-**② 일반적인 코딩 업무** — 함수 작성, 코드 오류 수정, 간단한 프로그램 개발, 기존 코드 설명, 리팩터링, 테스트 코드 작성, 데이터 처리 스크립트 제작에 알맞다.
+**② General coding work** — Suits writing functions, fixing code errors, developing simple programs, explaining existing code, refactoring, writing test code, and building data-processing scripts.
 
-**③ 분석과 조사** — 주제 개요 정리, 제품·서비스 비교, 문서 내용 분석, 간단한 경쟁사 조사, 핵심 주장 추출, 장단점 비교, 분석 결과를 표나 보고서로 정리하는 데 알맞다.
+**③ Analysis and research** — Suits topic overviews, product and service comparisons, document content analysis, simple competitor research, extracting key claims, pros-and-cons comparisons, and organizing analysis results into tables or reports.
 
-**④ 여러 단계로 이루어진 문제 해결** — 범위가 분명한 작업을 여러 단계로 나누어 수행한다. 자료를 요약한 뒤 발표문을 쓰거나, 요구사항을 분석한 뒤 코드 예시를 만들거나, 데이터를 분석한 뒤 결과를 설명하는 일이 이에 해당한다. Fable에 맡기는 장기·자율 프로젝트와는 구분한다.
+**④ Problem solving in several steps** — It splits a clearly scoped task into several steps. Examples are summarizing material and then writing a presentation, analyzing requirements and then making code examples, or analyzing data and then explaining the results. Keep this separate from the long-running, autonomous projects that you hand to Fable.
 
-**⑤ 반복·운영 작업** — 로그 파싱, 형식 변환, 정적 파일 검사, 배포 스크립트 실행, 단순 수집에 알맞다.
+**⑤ Repetitive and operational work** — Suits log parsing, format conversion, static file checks, running deployment scripts, and simple collection.
 
-### Sonnet을 선택할 때
+### When to choose Sonnet
 
-- 어떤 모델을 선택해야 할지 확실하지 않을 때 사용한다. 판단하기 어렵다면 sonnet을 기본값으로 삼는다.
-- 일상 업무를 빠르고 안정적으로 처리해야 할 때 사용한다.
-- 글쓰기, 코딩, 조사 등 여러 종류의 작업을 함께 수행할 때 사용한다.
-- 너무 단순하지도 지나치게 복잡하지도 않은 문제를 다룰 때 사용한다.
-- 속도와 결과 품질을 모두 고려해야 할 때 사용한다.
+- Use it when you are not sure which model to choose. If it is hard to decide, make sonnet the default.
+- Use it when you must handle everyday work quickly and reliably.
+- Use it when you do several kinds of work together, such as writing, coding, and research.
+- Use it for problems that are neither too simple nor overly complex.
+- Use it when you must weigh both speed and output quality.
 
-## Fable과 Opus를 구분하는 기준
+## How to Tell Fable and Opus Apart
 
-- **Fable**: 전체 작업을 계획하고 오랫동안 자율적으로 수행한다.
-- **Opus**: 범위가 정해진 복잡한 문제를 깊이 추론하고 분석한다.
+- **Fable**: Plans the whole job and executes it autonomously for a long time.
+- **Opus**: Reasons through and analyzes a complex problem with a defined scope in depth.
 
-예를 들어 논문 한 편을 깊이 비판하는 작업에는 **Opus**가 알맞고, 논문 수십 편을 검토해 연구 전략을 세우고 최종 보고서까지 만드는 작업에는 **Fable**이 알맞다. 앞 단계의 결과가 다음 단계에 영향을 주며 모델이 여러 단계를 스스로 이어 가야 한다면 Fable을 쓴다. 범위가 분명한 문제 하나를 깊이 분석해야 한다면 Opus를 쓴다.
+For example, **Opus** suits an in-depth critique of one paper, and **Fable** suits reviewing dozens of papers, developing a research strategy, and producing the final report. Use Fable when the result of each step affects the next and the model must carry several steps forward on its own. Use Opus when you must analyze one clearly scoped problem in depth.
 
-## 하네스 적용 규칙
+## Rules for Applying This in a Harness
 
-1. **업무를 기준으로 판단한다** — "중요한 에이전트니까"라는 이유로 모델을 고르지 않는다. 에이전트가 맡을 업무의 복잡도, 예상 기간, 필요한 자율성, 응답 속도를 따져 모델을 고른다.
-2. **근거 없이 같은 모델을 일괄 지정하지 않는다** — 모든 에이전트를 fable이나 opus로 지정하면 비용만 늘어난다. 에이전트마다 알맞은 모델을 고르고 그 이유를 주석으로 남긴다.
-3. **조율 계층과 실행 계층을 구분한다** — 계획과 조율을 맡는 계층(메인 세션 또는 감독자 에이전트)에 fable을 썼더라도, 그 아래 작업 에이전트에는 각 업무에 알맞은 모델을 따로 지정한다. 조율 에이전트가 fable이라고 해서 작업 에이전트까지 fable일 필요는 없다.
-4. **워크플로 단계마다 모델을 고른다** — `Workflow` 스크립트에서는 `opts.model`로 단계마다 다른 모델을 지정할 수 있다. 반복적인 수집·변환 단계에는 sonnet, 깊이 있는 검증·심사·설계 단계에는 opus, 전체 계획을 세우고 장기간 실행하는 단계에는 fable을 사용한다.
+1. **Decide by the work** — Do not pick a model because "this is an important agent." Pick the model by weighing the complexity, expected duration, required autonomy, and response speed of the work the agent will do.
+2. **Do not assign the same model to everything without a reason** — Setting every agent to fable or opus only raises cost. Choose a suitable model for each agent and leave the reason as a comment.
+3. **Separate the orchestration layer from the execution layer** — Even if the layer that plans and orchestrates (the main session or a supervisor agent) uses fable, set a model for each worker agent below it that fits its own work. A fable orchestrator does not mean the worker agents must also be fable.
+4. **Choose a model for each workflow phase** — In a `Workflow` script, `opts.model` sets a different model for each phase. Use sonnet for repetitive collection and conversion phases, opus for in-depth verification, judging, and design phases, and fable for phases that build the overall plan and run for a long time.

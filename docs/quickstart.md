@@ -1,65 +1,65 @@
-# Quickstart — 5분 만에 첫 하네스
+# Quickstart — your first harness in 5 minutes
 
-**끝났을 때 갖게 되는 것:** 한 문장 프롬프트로 생성된, 도메인 특화 에이전트 3~5개와 스킬이 담긴 `.claude/agents/` + `.claude/skills/` 디렉토리, 그리고 샘플 태스크 1회 실행 결과.
+**What you will have at the end:** a `.claude/agents/` + `.claude/skills/` directory, generated from a one-sentence prompt, with 3–5 domain-specific agents and their skills, plus the result of one sample task run.
 
-**사전 요구사항:**
-- Claude Code 최신 버전 (`claude --version`)
-- `github.com` 네트워크 접근
+**Prerequisites:**
+- The latest version of Claude Code (`claude --version`)
+- Network access to `github.com`
 
-> v1과 달리 **환경 변수나 실험 플래그가 필요 없다.** `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`를 봤다면 그건 v1 문서다.
+> Unlike v1, **you do not need environment variables or experimental flags.** If you saw `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`, that is a v1 document.
 
 ---
 
-## Step 1 — 마켓플레이스 추가 (30초)
+## Step 1 — Add the marketplace (30 seconds)
 
 ```
-/plugin marketplace add revfactory/harness
+/plugin marketplace add seanGSISG/harness
 ```
 
-## Step 2 — 플러그인 설치 (30초)
+## Step 2 — Install the plugin (30 seconds)
 
 ```
 /plugin install harness@harness-marketplace
 ```
 
-**실패 FAQ — 설치가 안 보임:** `/plugin list`로 확인. 없으면 Step 1부터 재실행, 있는데 비활성이면 `/plugin enable harness@harness-marketplace`.
+**Failure FAQ — the install does not show:** check with `/plugin list`. If it is not there, run again from Step 1. If it is there but disabled, run `/plugin enable harness@harness-marketplace`.
 
-## Step 3 — 한 문장으로 하네스 생성 (2분)
+## Step 3 — Generate a harness from one sentence (2 minutes)
 
 ```
-claude "핀테크 리스크 평가 팀 하네스 구성해줘"
+claude "Set up a harness for a fintech risk assessment team"
 ```
 
-다른 예시 (전부 동작한다):
+Other examples (all of them work):
 - `claude "build a harness for an e-commerce fraud-detection workflow"`
-- `claude "오픈소스 저장소 기술 실사(due diligence)용 에이전트 팀 설계해줘"`
+- `claude "Design an agent team for technical due diligence on open-source repositories"`
 
-**기대 출력:** 현황 감사(Phase 0) 보고 → 실행 모드/아키텍처 제안 → 에이전트 3~5개 파일 + 스킬 + 오케스트레이터 생성 확인.
+**Expected output:** a current-state audit (Phase 0) report → an execution mode/architecture proposal → confirmation that 3–5 agent files + skills + an orchestrator were generated.
 
-## Step 4 — 생성 파일 확인 (30초)
+## Step 4 — Check the generated files (30 seconds)
 
 ```bash
 ls -la .claude/agents/ .claude/skills/
 ```
 
-**실패 FAQ — 아무것도 생성 안 됨:** 플러그인 활성 여부 확인(Step 2 FAQ). 활성인데도 스킬이 트리거되지 않으면 "하네스 구성해줘"처럼 트리거 키워드를 명시.
+**Failure FAQ — nothing was generated:** check that the plugin is enabled (Step 2 FAQ). If it is enabled but the skill does not trigger, state the trigger keyword explicitly, for example "set up a harness".
 
-## Step 5 — 샘플 태스크 실행 (90초)
+## Step 5 — Run a sample task (90 seconds)
 
-실제 티켓 스타일 프롬프트를 새 팀에 넘겨본다:
+Give the new team a prompt in the style of a real ticket:
 
 ```
-claude "Ticket FIN-427: 신규 법인 고객(중견 제조사, 매출 $80M, 한국)이 $5M 운전자금
-한도를 신청했다. (1) 신용 이력 적신호, (2) 기존 포트폴리오 대비 섹터 집중도,
-(3) 규제 노출(공정위, 금융위)을 다룬 리스크 평가를 수행하고, go/no-go 권고가 담긴
-1페이지 메모를 산출하라."
+claude "Ticket FIN-427: A new corporate customer (a mid-sized manufacturer, $80M revenue, South Korea)
+has applied for a $5M working capital line. Perform a risk assessment that covers (1) credit history
+red flags, (2) sector concentration against the existing portfolio, and (3) regulatory exposure
+(Fair Trade Commission, Financial Services Commission), and produce a 1-page memo with a go/no-go recommendation."
 ```
 
-오케스트레이터 스킬이 트리거되어 생성된 팀 패턴(리스크 업무라면 보통 생성-검증 또는 전문가 풀)으로 라우팅된다.
+The orchestrator skill triggers and routes the task to the generated team pattern (for risk work, usually producer-reviewer or expert pool).
 
-**비용 주의:** 멀티에이전트 실행은 태스크당 수만~수십만 토큰을 소비할 수 있다. 생성된 오케스트레이터는 기본 규모를 절제하도록 설계되며, "철저히/전수" 요청 시에만 확장된다. 토큰 목표를 직접 주고 싶으면 프롬프트에 "+500k" 같은 버짓 지시를 포함하라 — 워크플로우 모드 하네스는 이에 연동해 규모를 조절한다.
+**Cost warning:** a multi-agent run can consume tens of thousands to hundreds of thousands of tokens per task. The generated orchestrator is designed to keep its default scale small, and expands only when you ask for a "thorough/exhaustive" run. To set a token target yourself, include a budget instruction such as "+500k" in the prompt — workflow-mode harnesses use it to adjust their scale.
 
-## 다음 단계
+## Next steps
 
-- 결과가 아쉬우면: `"하네스 회고해줘"` → `/harness:evolve`가 피드백을 일반화해 반영
-- v1 하네스가 있는 프로젝트면: `"하네스 점검해줘"` → 마이그레이션 자동 제안 ([migration-v1-to-v2.md](migration-v1-to-v2.md))
+- If the result is not good enough: `"Run a harness retrospective"` → `/harness:evolve` generalizes the feedback and applies it
+- If the project has a v1 harness: `"Audit the harness"` → it proposes a migration automatically ([migration-v1-to-v2.md](migration-v1-to-v2.md))

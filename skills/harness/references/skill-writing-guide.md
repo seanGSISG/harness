@@ -1,181 +1,181 @@
-# 스킬 작성 가이드
+# Skill Writing Guide
 
-하네스로 만드는 스킬의 품질을 높이는 방법을 자세히 설명한다. `SKILL.md` 4단계를 보충하는 참고 자료다.
-
----
-
-## 목차
-
-1. [`description` 작성 방식](#1-description-작성-패턴)
-2. [본문 작성 방식](#2-본문-작성-스타일)
-3. [출력 형식을 정의하는 방법](#3-출력-형식-정의-패턴)
-4. [예시 작성법](#4-예시-작성-패턴)
-5. [필요한 정보만 단계적으로 불러오는 방법](#5-progressive-disclosure-패턴)
-6. [스크립트를 묶어 둘지 판단하는 기준](#6-스크립트-번들링-판단-기준)
-7. [데이터 스키마 표준](#7-데이터-스키마-표준)
-8. [스킬에 넣지 않을 내용](#8-스킬에-포함하지-않을-것)
-9. [스킬 재사용 설계](#9-스킬-재사용-설계)
+This guide explains in detail how to raise the quality of skills that you make with the harness. It is reference material that supplements Phase 4 of `SKILL.md`.
 
 ---
 
-<a id="1-description-작성-패턴"></a>
+## Table of Contents
 
-## 1. `description` 작성 방식
+1. [How to write the `description`](#1-how-to-write-the-description)
+2. [How to write the body](#2-how-to-write-the-body)
+3. [How to define the output format](#3-how-to-define-the-output-format)
+4. [How to write examples](#4-how-to-write-examples)
+5. [How to load only the needed information step by step](#5-progressive-disclosure)
+6. [Criteria for deciding whether to bundle scripts](#6-criteria-for-deciding-whether-to-bundle-scripts)
+7. [Data schema standards](#7-data-schema-standards)
+8. [What not to put in a skill](#8-what-not-to-put-in-a-skill)
+9. [Designing skills for reuse](#9-designing-skills-for-reuse)
 
-Claude에 노출되는 스킬 필드는 `name`과 `description`이며, 구체적인 호출 조건은 `description`에 적는다. Claude는 이 두 필드를 읽고 어떤 스킬을 쓸지 결정한다.
+---
 
-### 스킬이 실행되는 방식
+<a id="1-how-to-write-the-description"></a>
 
-Claude는 기본 도구만으로 쉽게 처리할 수 있는 간단한 작업에는 스킬을 실행하지 않는 경향이 있다. 예를 들어 “이 PDF 읽어줘” 같은 단순한 요청은 `description`을 잘 작성해도 스킬을 실행하지 않을 수 있다. 여러 단계를 거쳐야 하거나 전문적인 판단이 필요한 복잡한 작업일수록 스킬이 실행될 가능성이 높다.
+## 1. How to Write the `description`
 
-### 작성 원칙
+The skill fields that Claude sees are `name` and `description`. Write the specific trigger conditions in `description`. Claude reads these two fields and decides which skill to use.
 
-1. **스킬이 하는 일**과 **스킬을 실행해야 하는 구체적인 상황**을 모두 적는다.
-2. 비슷해 보이지만 스킬을 실행하면 안 되는 경우가 있다면 적용 범위와 제외 조건을 분명히 적는다.
-3. Claude가 스킬 실행 여부를 보수적으로 판단한다는 점을 감안해, 실행해야 하는 상황은 다소 적극적으로 표현한다.
-4. 여러 작업을 조율하는 스킬에는 **후속 작업을 나타내는 단어**(재실행, 수정, 보완, 이전 결과 개선)를 반드시 넣는다.
+### How Skills Are Triggered
 
-### 좋은 예
+Claude tends not to trigger a skill for a simple task that it can easily handle with its basic tools alone. For example, a simple request such as "read this PDF" may not trigger the skill even when the `description` is well written. The more complex the task, such as one that needs several steps or expert judgment, the more likely the skill is to trigger.
+
+### Writing Principles
+
+1. Write both **what the skill does** and **the specific situations in which the skill must run**.
+2. If there are cases that look similar but in which the skill must not run, state the scope and the exclusion conditions clearly.
+3. Claude decides conservatively whether to run a skill, so describe the situations in which it must run somewhat assertively.
+4. For a skill that coordinates several tasks, you must include **words that indicate follow-up work** (re-run, modify, supplement, improve previous results).
+
+### Good Example
 
 ```yaml
-description: "PDF 파일을 읽고 텍스트·표를 추출하며, 병합, 분할, 회전, 워터마크,
-  암호화·복호화, OCR을 수행한다. 사용자가 .pdf 파일을 언급하거나 PDF 산출물을
-  요청하면 반드시 이 스킬을 사용한다. 단순히 PDF를 '읽어 달라'는 요청보다
-  변환·편집·분석이 필요한 작업에 특히 유용하다."
+description: "Reads PDF files, extracts text and tables, and performs merging, splitting,
+  rotation, watermarking, encryption and decryption, and OCR. Always use this skill when
+  the user mentions a .pdf file or asks for a PDF output. It is especially useful for tasks
+  that need conversion, editing, or analysis, rather than a request to just 'read' a PDF."
 ```
 
-### 좋지 않은 예
+### Bad Examples
 
-- `"데이터를 처리하는 스킬"` — 너무 모호해서 어떤 파일이나 작업을 다루는지 알 수 없다.
-- `"PDF 관련 작업"` — 어떤 작업을 할 수 있는지, 언제 실행해야 하는지 적혀 있지 않다.
+- `"A skill that processes data"` — It is too vague to tell which files or tasks it handles.
+- `"PDF-related tasks"` — It does not say which tasks it can do or when it must run.
 
-<a id="2-본문-작성-스타일"></a>
+<a id="2-how-to-write-the-body"></a>
 
-## 2. 본문 작성 방식
+## 2. How to Write the Body
 
-### 이유부터 설명한다
+### Explain the Reason First
 
-대규모 언어 모델(LLM)은 규칙이 필요한 이유를 이해하면 예외 상황에서도 알맞게 판단할 수 있다. 해야 할 일과 하지 말아야 할 일을 명령으로만 나열하기보다, 그 규칙을 따라야 하는 이유를 알려 주는 편이 효과적이다.
+When a large language model (LLM) understands why a rule is needed, it can judge correctly even in exceptional situations. It is more effective to tell the model why it must follow a rule than to list only commands about what to do and what not to do.
 
-**좋지 않은 예:**
+**Bad example:**
 
 ```markdown
-테이블 추출에는 항상 pdfplumber를 사용하라. 테이블에는 절대 PyPDF2를 사용하지 마라.
+Always use pdfplumber for table extraction. Never use PyPDF2 for tables.
 ```
 
-**좋은 예:**
+**Good example:**
 
 ```markdown
-테이블을 추출할 때는 pdfplumber를 사용한다. PyPDF2는 텍스트 추출용이라
-테이블의 행과 열 구조를 보존하지 못하기 때문이다. pdfplumber는 셀 경계를 인식해
-구조화된 데이터를 반환한다.
+Use pdfplumber to extract tables. PyPDF2 is for text extraction, so it
+cannot keep the row and column structure of a table. pdfplumber recognizes cell
+boundaries and returns structured data.
 ```
 
-### 여러 사례에 적용할 수 있는 원칙으로 고친다
+### Fix with Principles That Apply to Many Cases
 
-피드백이나 테스트에서 문제를 찾으면 특정 예시에만 맞는 지시를 덧붙이지 않는다. 다른 사례에도 적용할 수 있는 원칙으로 고친다.
+When feedback or a test reveals a problem, do not add an instruction that fits only one specific example. Fix it with a principle that also applies to other cases.
 
-**과적합된 수정:** `"Q4 매출" 열이 있으면 해당 열을 숫자로 변환하라.`
+**Overfitted fix:** `If there is a "Q4 Sales" column, convert that column to numbers.`
 
-**일반화한 수정:** `열 이름에 "매출", "금액", "수량"처럼 수치를 나타내는 단어가 있으면 해당 열을 숫자 타입으로 변환한다. 변환할 수 없는 값은 원래 값으로 둔다.`
+**Generalized fix:** `If a column name contains a word that indicates a numeric value, such as "sales", "amount", or "quantity", convert that column to a numeric type. Leave values that cannot be converted as they are.`
 
-### 명령형으로 쓴다
+### Write in the Imperative
 
-“~합니다”, “~할 수 있습니다” 대신 “~한다”, “~하라”처럼 쓴다. 스킬은 AI 에이전트가 따라야 할 지시서이기 때문이다.
+Write "Do X" or "Check Y" instead of "This skill does X" or "You can check Y". A skill is a set of instructions that an AI agent must follow.
 
-### 한 번에 참고할 정보의 양을 줄인다
+### Reduce the Amount of Information to Consult at Once
 
-모델이 한 번에 참고할 수 있는 정보량(context window)은 한정되어 있다. 이 한도에는 스킬 지시뿐 아니라 작업에 필요한 다른 정보도 포함된다. 각 문장이 차지하는 토큰만큼 꼭 필요한 내용인지 다음 기준으로 판단한다.
+The amount of information a model can consult at once (the context window) is limited. This limit includes not only the skill instructions but also the other information the task needs. Use the criteria below to decide whether each sentence is worth the tokens it takes.
 
-- “Claude가 이미 아는 내용인가?” → 삭제한다.
-- “이 설명이 없으면 Claude가 실수하는가?” → 남긴다.
-- “긴 설명보다 구체적인 예시 하나가 더 분명한가?” → 예시로 바꾼다.
+- "Does Claude already know this?" → Delete it.
+- "Does Claude make a mistake without this explanation?" → Keep it.
+- "Is one specific example clearer than a long explanation?" → Replace it with an example.
 
-<a id="3-출력-형식-정의-패턴"></a>
+<a id="3-how-to-define-the-output-format"></a>
 
-## 3. 출력 형식을 정의하는 방법
+## 3. How to Define the Output Format
 
-산출물의 형식이 중요한 스킬에는 따라야 할 구조를 명시한다.
+For a skill whose output format matters, state the structure to follow.
 
 ```markdown
-## 보고서 구조
-다음 템플릿을 정확히 따른다.
+## Report Structure
+Follow this template exactly.
 
-# [제목]
-## 요약
-## 주요 발견
-## 권장 사항
+# [Title]
+## Summary
+## Key Findings
+## Recommendations
 ```
 
-형식 설명은 짧게 쓰고 실제 예시를 함께 넣으면 더 효과적이다.
+It is more effective to keep the format description short and include a real example with it.
 
-**워크플로의 다음 단계에서 읽을 산출물:** 다음 단계가 산출물을 코드로 읽어 처리한다면 마크다운 템플릿 대신 **JSON 구조**를 명시한다. 또한 최종 텍스트가 사용자에게 보여 줄 메시지가 아니라 다음 단계로 넘길 반환 데이터임을 적는다. `Workflow`의 `agent()`가 `schema`로 반환 형식을 강제하므로 스킬과 스크립트에 정의한 구조가 서로 일치해야 한다.
+**Outputs that the next step of a workflow reads:** If the next step reads and processes the output with code, specify a **JSON structure** instead of a Markdown template. Also state that the final text is return data to pass to the next step, not a message to show the user. `agent()` in a `Workflow` enforces the return format with `schema`, so the structures defined in the skill and in the script must match each other.
 
-<a id="4-예시-작성-패턴"></a>
+<a id="4-how-to-write-examples"></a>
 
-## 4. 예시 작성법
+## 4. How to Write Examples
 
-구체적인 예시는 긴 설명보다 규칙을 분명하게 전달한다.
+Specific examples convey a rule more clearly than a long explanation.
 
 ```markdown
-## 커밋 메시지 형식
+## Commit Message Format
 
-**예시 1:**
-입력: JWT 토큰을 사용하는 사용자 인증 추가
-출력: feat(auth): JWT 인증 구현
+**Example 1:**
+Input: Add user authentication with JWT tokens
+Output: feat(auth): implement JWT authentication
 
-**예시 2:**
-입력: 로그인 페이지에서 비밀번호 표시 버튼이 동작하지 않는 버그 수정
-출력: fix(login): 비밀번호 표시 토글 버튼 동작 수정
+**Example 2:**
+Input: Fix the bug where the show-password button does not work on the login page
+Output: fix(login): fix show-password toggle button behavior
 ```
 
-<a id="5-progressive-disclosure-패턴"></a>
+<a id="5-progressive-disclosure"></a>
 
-## 5. 필요한 정보만 단계적으로 불러오는 방법(Progressive Disclosure)
+## 5. How to Load Only the Needed Information Step by Step (Progressive Disclosure)
 
-### 방식 1: 업무 분야별로 파일을 나눈다
+### Approach 1: Split Files by Business Domain
 
 ```
 bigquery-skill/
-├── SKILL.md (개요 + 업무 분야 선택 지침)
+├── SKILL.md (overview + guidance for choosing a business domain)
 └── references/
-    ├── finance.md (매출, 청구 지표)
-    ├── sales.md (영업 기회, 파이프라인)
-    └── product.md (API 사용량, 기능)
+    ├── finance.md (revenue, billing metrics)
+    ├── sales.md (sales opportunities, pipeline)
+    └── product.md (API usage, features)
 ```
 
-사용자가 매출을 물으면 `finance.md`만 불러온다.
+When the user asks about revenue, load only `finance.md`.
 
-### 방식 2: 필요한 경우에만 상세 지침을 읽는다
+### Approach 2: Read Detailed Guidance Only When Needed
 
 ```markdown
-## 문서 편집
-간단한 편집은 XML을 직접 수정한다.
-**변경 내용 추적이 필요하면** [REDLINING.md](references/redlining.md)를 참고한다.
+## Document Editing
+For simple edits, change the XML directly.
+**If you need to track changes**, see [REDLINING.md](references/redlining.md).
 ```
 
-### 방식 3: 큰 참고 자료에는 목차를 넣는다
+### Approach 3: Put a Table of Contents in Large Reference Files
 
-300줄이 넘는 참고 자료에는 파일 위쪽에 목차를 넣는다.
+Put a table of contents at the top of any reference file longer than 300 lines.
 
-<a id="6-스크립트-번들링-판단-기준"></a>
+<a id="6-criteria-for-deciding-whether-to-bundle-scripts"></a>
 
-## 6. 스크립트를 묶어 둘지 판단하는 기준
+## 6. Criteria for Deciding Whether to Bundle Scripts
 
-테스트를 실행한 에이전트의 작업 기록을 살펴본다. 아래와 같은 일이 반복되면 스크립트나 절차를 스킬에 포함한다.
+Look at the work transcripts of the agents that ran the tests. If any of the following repeats, include the script or procedure in the skill.
 
-| 반복되는 일 | 조치 |
+| Repeated pattern | Action |
 |------------|------|
-| 테스트 세 건 모두에서 같은 보조 스크립트를 만든다. | 스크립트를 `scripts/`에 넣는다. |
-| 매번 같은 `pip install` 또는 `npm install` 명령을 실행한다. | 스킬에 의존성 설치 단계를 적는다. |
-| 매번 같은 여러 단계의 처리 절차를 따른다. | 스킬 본문에 표준 절차를 적는다. |
-| 비슷한 오류를 겪은 뒤 매번 같은 방법으로 우회한다. | 스킬에 알려진 문제와 해결 방법을 적는다. |
+| All three tests create the same helper script. | Put the script in `scripts/`. |
+| The same `pip install` or `npm install` command runs every time. | Write a dependency installation step in the skill. |
+| The same multi-step processing procedure is followed every time. | Write the standard procedure in the skill body. |
+| After a similar error, the same workaround is used every time. | Write the known problem and its solution in the skill. |
 
-스킬에 포함한 스크립트는 반드시 직접 실행해 검증한다.
+You must run and verify every script you include in a skill yourself.
 
-## 7. 데이터 스키마 표준
+## 7. Data Schema Standards
 
-스킬 사이에서 데이터를 일관되게 주고받을 수 있도록 아래 표준 스키마를 사용한다. 하네스로 만든 스킬을 테스트하고 평가할 때도 같은 스키마를 쓸 수 있다.
+Use the standard schemas below so that skills can exchange data consistently. You can also use the same schemas when you test and evaluate skills made with the harness.
 
 ### `eval_metadata.json`
 
@@ -183,10 +183,10 @@ bigquery-skill/
 {
   "eval_id": 0,
   "eval_name": "descriptive-name-here",
-  "prompt": "사용자의 작업 프롬프트",
+  "prompt": "The user's task prompt",
   "assertions": [
-    "산출물에 X가 포함되어 있다",
-    "Y 형식으로 파일이 생성되었다"
+    "The output includes X",
+    "A file was created in format Y"
   ]
 }
 ```
@@ -197,16 +197,16 @@ bigquery-skill/
 {
   "expectations": [
     {
-      "text": "산출물에 '서울'이 포함되어 있다",
+      "text": "The output includes 'Seoul'",
       "passed": true,
-      "evidence": "세 번째 단계에서 '서울 지역 데이터 추출'을 확인했다"
+      "evidence": "Confirmed 'Extract Seoul region data' in step 3"
     }
   ],
   "summary": { "passed": 1, "failed": 0, "total": 1, "pass_rate": 1.0 }
 }
 ```
 
-**필드명 주의:** `text`, `passed`, `evidence`를 정확히 사용한다. `name`/`met`/`details`처럼 다른 이름으로 바꾸지 않는다.
+**Field name caution:** Use `text`, `passed`, and `evidence` exactly. Do not change them to other names such as `name`/`met`/`details`.
 
 ### `timing.json`
 
@@ -218,42 +218,42 @@ bigquery-skill/
 }
 ```
 
-서브에이전트의 완료 알림이 오면 `total_tokens`와 `duration_ms`를 곧바로 저장한다. 두 값은 알림을 받는 시점에만 확인할 수 있으며 나중에는 복구할 수 없다.
+When a sub-agent's completion notification arrives, save `total_tokens` and `duration_ms` immediately. You can see these two values only when you receive the notification, and you cannot recover them later.
 
-<a id="8-스킬에-포함하지-않을-것"></a>
+<a id="8-what-not-to-put-in-a-skill"></a>
 
-## 8. 스킬에 넣지 않을 내용
+## 8. What Not to Put in a Skill
 
-- `README.md`, `CHANGELOG.md`, `INSTALLATION_GUIDE.md` 같은 부가 문서
-- 스킬을 만드는 과정에서만 필요한 정보(테스트 결과, 반복 수정 이력)
-- 사용자를 위한 설명서(스킬은 AI 에이전트가 따르는 지시서다)
-- Claude가 이미 아는 일반적인 지식
-- v1에서만 쓰던 항목(`TeamCreate`/`TeamDelete`, 실험용 플래그, 모든 에이전트에 일괄 지정하는 `model`)
+- Supplementary documents such as `README.md`, `CHANGELOG.md`, and `INSTALLATION_GUIDE.md`
+- Information that is needed only while you make the skill (test results, revision history)
+- Manuals for users (a skill is a set of instructions that an AI agent follows)
+- General knowledge that Claude already has
+- Items used only in v1 (`TeamCreate`/`TeamDelete`, experimental flags, a `model` set in bulk for all agents)
 
-## 9. 스킬 재사용 설계
+## 9. Designing Skills for Reuse
 
-새 스킬을 만들기 전에 `.claude/skills/`의 기존 스킬과 기능을 비교한다. 하네스를 여러 번 구축하거나 확장하면 기능이 같은 스킬이 이름만 달리해 쌓일 수 있다.
+Before you make a new skill, compare its functions with the existing skills in `.claude/skills/`. If you build or extend harnesses many times, skills with the same function can pile up under different names.
 
-| 기존 스킬과의 관계 | 조치 |
+| Relationship to existing skills | Action |
 |------|------|
-| 기존 스킬이 새 기능을 모두 포함한다 | 새로 만들지 않고 기존 스킬을 에이전트에 연결한다. |
-| 일부만 겹치고, 기존 스킬을 일반화하면 새 기능까지 맡을 수 있다 | 기존 스킬을 일반화해 확장한다. |
-| 일부 겹치지만 도메인을 의도적으로 특화했다 | 별도 스킬로 새로 만든다. |
-| 기능 범위가 전혀 다르다 | 새로 만든다. |
+| An existing skill already covers all of the new function | Do not make a new one. Connect the existing skill to the agent. |
+| Partial overlap, and a generalized existing skill can also take on the new function | Generalize and extend the existing skill. |
+| Partial overlap, but the domain is intentionally specialized | Make a new, separate skill. |
+| The functional scope is completely different | Make a new one. |
 
-**원칙:** 한 스킬이 한 가지 역할에 집중할수록 다시 쓰기 쉽고 중복이 줄어든다. 역할이 두 가지 이상이면 나눌 수 있는지 먼저 검토한다.
+**Principle:** The more a skill focuses on one role, the easier it is to reuse and the less duplication there is. If a skill has two or more roles, first check whether you can split it.
 
-### 어디까지 일반화할지
+### How Far to Generalize
 
-일반화는 끝없이 할 수 있으므로 스킬이 맡기로 한 책임 범위에서 멈춘다. 의도한 도메인 특화는 남기고, 우연히 붙은 종속만 걷어낸다.
+You can generalize without end, so stop at the scope of responsibility that the skill has taken on. Keep intentional domain specialization, and remove only dependencies that are there by accident.
 
-예를 들어 "핀테크 리스크 평가 PDF" 스킬을 일반화한다면 다음과 같다.
+For example, if you generalize a "fintech risk assessment PDF" skill, the result is as follows.
 
-| 걷어낸 종속 | 결과 |
+| Removed dependency | Result |
 |------|------|
-| 핀테크 | "평가 결과 PDF". 책임 범위가 평가 보고서라면 여기서 멈춘다. |
-| 평가 | "PDF 서식 작성". 같은 기능의 스킬이 이미 있으면 새로 만들지 않고 그 스킬을 쓴다. |
+| Fintech | "Assessment result PDF". If the scope of responsibility is assessment reports, stop here. |
+| Assessment | "PDF form filling". If a skill with the same function already exists, do not make a new one; use that skill. |
 
-책임 범위를 처음부터 "핀테크 리스크 평가"로 정했다면 일반화하지 않고 별도 스킬로 둔다.
+If the scope of responsibility was "fintech risk assessment" from the start, do not generalize it; keep it as a separate skill.
 
-기존 스킬을 확장하면 그 스킬을 쓰는 에이전트의 동작도 바뀔 수 있다. 확장하기 전에 어느 에이전트가 이 스킬을 쓰는지 확인하고, 넓어진 사용 범위를 `description`에 반영한다.
+If you extend an existing skill, the behavior of the agents that use it can also change. Before you extend it, check which agents use this skill, and reflect the wider scope of use in its `description`.

@@ -1,89 +1,89 @@
 ---
 name: evolve
-description: "하네스 진화 스킬. 사용 중인 하네스의 실행 결과에 대한 피드백을 수집·일반화하여 에이전트/스킬/오케스트레이터에 반영하고, 초기 구성 대비 델타를 포착해 변경 이력을 갱신한다. '하네스 회고', '하네스 진화', '하네스 피드백 반영', '하네스 개선', '결과가 아쉬웠어 하네스 고쳐줘', '이 피드백 하네스에 반영해줘', '하네스 레슨 정리' 등 기존 하네스의 실행 경험을 바탕으로 한 개선 요청 시 반드시 이 스킬을 사용. 하네스 신규 구축·구조 재설계·에이전트 추가는 harness 스킬이 담당."
+description: "Harness evolution skill. Collects and generalizes feedback on the run results of a harness in use, applies it to agents/skills/orchestrators, captures the delta from the initial setup, and updates the change history. Always use this skill for improvement requests based on run experience with an existing harness, such as 'harness retrospective', 'evolve the harness', 'apply feedback to the harness', 'improve the harness', 'the results were disappointing, fix the harness', 'apply this feedback to the harness', or 'summarize the harness lessons'. The harness skill handles new harness builds, structural redesign, and adding agents."
 ---
 
-# Harness Evolve — 하네스 진화 메커니즘
+# Harness Evolve — Harness Evolution Mechanism
 
-하네스는 고정물이 아니라 진화하는 시스템이다. 이 스킬은 "무엇이 먹혔고 무엇이 안 먹혔는가"의 델타를 포착해 하네스에 되먹여, 다음 실행이 측정 가능하게 더 나아지도록 한다.
+A harness is not a fixed thing. It is a system that evolves. This skill captures the delta of "what worked and what did not" and feeds it back into the harness, so that the next run is measurably better.
 
 ```
-초기 하네스 ──▶ 실 프로젝트 사용 ──▶ 현재 하네스
+Initial harness ──▶ Use in a real project ──▶ Current harness
                                         │
-                                        ▼ (evolve로 델타 포착)
-                                  피드백 일반화 → 에이전트·스킬·오케스트레이터 반영
+                                        ▼ (capture the delta with evolve)
+                                  Generalize feedback → apply to agents, skills, orchestrator
                                         │
                                         ▼
-                                  변경 이력 갱신 → 다음 실행은 더 나은 초안에서 시작
+                                  Update change history → next run starts from a better draft
 ```
 
-## 워크플로우
+## Workflow
 
-### Phase 1: 델타 수집
+### Phase 1: Collect the Delta
 
-1. `.claude/agents/`, `.claude/skills/`, `CLAUDE.md`(변경 이력 테이블)를 읽는다
-2. git 저장소라면 하네스 파일들의 변경 이력을 조회한다 (`git log --oneline -- .claude/ CLAUDE.md`) — 초기 구성 대비 무엇이 언제 왜 바뀌었는지 파악
-3. `_workspace/`가 있으면 최근 실행의 중간 산출물을 훑어 실제 실행 흔적을 확인한다:
-   - 오케스트레이터가 정의한 경로에 산출물이 실제로 있는가 (없으면 워크플로우가 우회되었거나 죽은 코드)
-   - 산출물 품질이 스킬이 명시한 형식/기준을 따르는가
-4. 사용자에게 피드백을 요청한다 (이미 피드백을 제공했다면 생략):
-   - "결과에서 개선할 부분이 있나요?"
-   - "에이전트 구성이나 워크플로우에 바꾸고 싶은 점이 있나요?"
-   - 피드백이 없으면 강요하지 않는다. 단, 아래 관찰 신호가 있으면 선제적으로 개선을 제안한다
+1. Read `.claude/agents/`, `.claude/skills/`, and `CLAUDE.md` (the change history table)
+2. If it is a git repository, look up the change history of the harness files (`git log --oneline -- .claude/ CLAUDE.md`) — find out what changed from the initial setup, when, and why
+3. If `_workspace/` exists, skim the intermediate outputs of recent runs to check the actual run traces:
+   - Do the outputs actually exist at the paths the orchestrator defined? (If not, the workflow was bypassed or is dead code)
+   - Does the output quality follow the format/criteria that the skill states?
+4. Ask the user for feedback (skip this if the user already gave feedback):
+   - "Is there anything to improve in the results?"
+   - "Is there anything you want to change in the agent setup or the workflow?"
+   - If there is no feedback, do not force it. But if the observation signals below are present, propose improvements proactively
 
-**관찰 기반 진화 신호 (피드백이 없어도 제안):**
-- 같은 유형의 수정 요청이 2회 이상 반복된 흔적
-- 에이전트가 반복적으로 실패/재시도한 패턴
-- 사용자가 오케스트레이터를 우회해 수동으로 작업한 흔적 (오케스트레이터 트리거 실패 의심 → description 확장 후보)
-- 오케스트레이터에 v1 유물(TeamCreate/TeamDelete/실험 플래그)이 남아 있음 → harness 스킬의 마이그레이션 절차 안내
+**Observation-based evolution signals (propose even without feedback):**
+- Traces of the same type of fix request repeated 2 or more times
+- Patterns where agents repeatedly failed/retried
+- Traces of the user bypassing the orchestrator and doing work by hand (suspected orchestrator trigger failure → candidate for a description extension)
+- v1 leftovers (TeamCreate/TeamDelete/experimental flag) remain in the orchestrator → point to the migration procedure of the harness skill
 
-### Phase 2: 피드백 유형 분류 및 수정 대상 매핑
+### Phase 2: Classify the Feedback Type and Map the Fix Target
 
-| 피드백 유형 | 수정 대상 | 예시 |
+| Feedback type | Fix target | Example |
 |-----------|----------|------|
-| 결과물 품질 | 해당 에이전트의 스킬 | "분석이 너무 피상적" → 스킬에 깊이 기준 추가 |
-| 에이전트 역할 | 에이전트 정의 `.md` | "보안 검토도 필요" → harness 스킬로 에이전트 추가 안내 |
-| 워크플로우 순서 | 오케스트레이터 스킬 | "검증을 먼저 해야" → Phase 순서 변경 |
-| 팀 구성 | 오케스트레이터 + 에이전트 | "이 둘은 합쳐도 될 듯" → 에이전트 병합 |
-| 트리거 누락 | 스킬 description | "이 표현으로 하면 작동 안 함" → description 확장 |
-| 실행 모드 부적합 | 오케스트레이터 | "매번 같은 팬아웃인데 느려" → 워크플로우 모드 전환 |
-| 규모/비용 | 오케스트레이터 | "토큰을 너무 써" → 기본 규모 축소, 버짓 연동 추가 |
+| Output quality | The skill of the agent concerned | "The analysis is too shallow" → add depth criteria to the skill |
+| Agent role | Agent definition `.md` | "We also need a security review" → point to the harness skill to add an agent |
+| Workflow order | Orchestrator skill | "Verification should come first" → change the Phase order |
+| Team composition | Orchestrator + agents | "These two could probably be merged" → merge the agents |
+| Missing trigger | Skill description | "It does not work when I phrase it this way" → extend the description |
+| Unsuitable execution mode | Orchestrator | "It is the same fan-out every time, and it is slow" → switch to workflow mode |
+| Scale/cost | Orchestrator | "It uses too many tokens" → reduce the default scale, add budget linkage |
 
-**범위 판단:** 에이전트 신규 추가/삭제나 아키텍처 재설계가 필요하면 이 스킬에서 직접 하지 않고 harness 스킬(0단계의 기존 구성 확장 절차)로 안내한다. evolve는 **기존 구성의 조정**에 집중한다.
+**Scope decision:** If the change needs new agents, agent removal, or an architecture redesign, do not do it directly in this skill. Point to the harness skill (the "Extend the existing setup" procedure in Phase 0). evolve focuses on **adjusting the existing setup**.
 
-### Phase 3: 일반화 및 반영
+### Phase 3: Generalize and Apply
 
-1. **피드백을 일반화한다** — 특정 사례에만 맞는 좁은 수정은 오버피팅이다. "이번 보고서에 서론이 길었다" → "서론은 전체의 10% 이내로"가 아니라, 왜 길어졌는지(스킬에 분량 배분 기준 부재)를 찾아 원리 수준으로 수정한다
-2. **Why를 함께 기록한다** — 수정된 지시에는 이유를 병기한다. 이유를 알면 에이전트가 엣지 케이스에서도 올바르게 판단한다
-3. 변경은 한 번에 하나씩 적용하고, 각 변경 직후 Phase 4를 실행한다
-4. **퇴행 방지:** 수정이 기존 변경 이력의 이전 수정을 되돌리는 방향이면, 사용자에게 상충을 알리고 확인받는다 (과거에 "너무 길다"로 줄였는데 이번에 "너무 짧다"면 — 둘 다 만족하는 기준을 찾는 것이 정답이다)
-5. **기존 파일의 언어를 유지한다** — 에이전트·스킬·오케스트레이터·`CLAUDE.md`에 반영하는 문장은 수정 대상 파일에 이미 쓰인 언어로 쓴다. 이 스킬 문서가 한국어라는 이유로 다른 언어로 된 하네스에 한국어 문장을 섞지 않는다
+1. **Generalize the feedback** — A narrow fix that fits only a specific case is overfitting. For "The introduction was long in this report", do not write "Keep the introduction within 10% of the total". Find why it became long (the skill has no criteria for allocating length), and fix it at the level of a principle
+2. **Record the why too** — Put the reason next to each changed instruction. When the agent knows the reason, it judges correctly in edge cases too
+3. Apply changes one at a time, and run Phase 4 right after each change
+4. **Prevent regression:** If a fix goes in the direction that undoes an earlier fix in the change history, tell the user about the conflict and get confirmation (if you shortened something for "too long" in the past and now get "too short", the right answer is to find criteria that satisfy both)
+5. **Keep the language of the existing files** — Write the sentences that you apply to agents, skills, orchestrators, and `CLAUDE.md` in the language that the target file already uses. Do not mix English sentences into a harness in another language just because this skill document is in English
 
-### Phase 4: 변경 이력 갱신 및 검증
+### Phase 4: Update and Verify the Change History
 
-1. CLAUDE.md의 **변경 이력** 테이블에 기록한다:
+1. Record it in the **Change history** table in CLAUDE.md:
 
 ```markdown
-**변경 이력:**
-| 날짜 | 변경 내용 | 대상 | 사유 |
+**Change history:**
+| Date | Change | Target | Reason |
 |------|----------|------|------|
-| 2026-07-19 | 톤 가이드 추가 | skills/content-creator | "너무 딱딱하다" 피드백 |
+| 2026-07-19 | Added tone guide | skills/content-creator | Feedback: "too stiff" |
 ```
 
-2. 수정된 파일의 구조를 검증한다 (frontmatter, 참조 일관성)
-3. description을 수정했다면 트리거 검증 (should-trigger + near-miss 각 3개 이상)
-4. CLAUDE.md와 실제 파일의 일치 여부 최종 확인
+2. Verify the structure of the changed files (frontmatter, reference consistency)
+3. If you changed a description, verify the triggers (3 or more each of should-trigger and near-miss)
+4. Finally, check that CLAUDE.md and the actual files match
 
-### Phase 5: 진화 보고
+### Phase 5: Evolution Report
 
-사용자에게 보고한다:
-- 포착된 델타 요약 (초기 구성 → 현재)
-- 이번에 반영한 변경과 그 일반화 근거
-- 반영하지 않기로 한 피드백과 이유 (있다면)
-- 다음 실행에서 기대되는 개선점
+Report to the user:
+- A summary of the captured delta (initial setup → current)
+- The changes applied this time and the reasons for their generalization
+- Feedback you decided not to apply, and why (if any)
+- The improvements expected in the next run
 
-## 원칙
+## Principles
 
-- **델타는 자산이다** — 변경 이력이 쌓일수록 같은 도메인의 다음 하네스 구축이 "출시 상태에 더 가까운 초안"에서 시작된다. 이력을 지우지 않는다
-- **일반화 없는 반영 금지** — 사례 하나에 규칙 하나를 1:1로 추가하면 스킬이 규칙 더미가 된다. 원리로 압축한다
-- **한 번에 하나씩** — 여러 변경을 몰아서 적용하면 어떤 변경이 효과였는지 알 수 없게 된다
+- **The delta is an asset** — The more change history builds up, the closer to a "ready-to-ship draft" the next harness build in the same domain starts from. Do not delete the history
+- **No application without generalization** — If you add one rule for each single case, 1:1, the skill becomes a pile of rules. Compress them into principles
+- **One at a time** — If you apply many changes together, you cannot know which change had the effect
